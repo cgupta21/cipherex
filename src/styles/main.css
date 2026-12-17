@@ -1263,3 +1263,27 @@ footer {
   font-size: 16px;
   letter-spacing: 0.5px;
 }
+
+.pw-length-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 10px;
+  align-items: center;
+}
+
+.pw-length-row input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.pw-entropy {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pw-output-value {
+  font-size: 14px;
+  letter-spacing: 0.3px;
+}

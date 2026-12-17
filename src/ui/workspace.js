@@ -20,6 +20,8 @@ import {
   formatChecksumsText,
   formatIntegrityReportText,
 } from './hash-workspace.js';
+import { generatePasswords } from '../password/password-engine.js';
+import { createPasswordGeneratorControls } from './password-workspace.js';
 
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
@@ -48,6 +50,7 @@ const ACTIVE_TOOL_IDS = new Set([
   'metadata',
   'hash',
   'integrity',
+  'password',
 ]);
 
 function buildPdfOutputName(originalName, suffix) {
@@ -338,6 +341,18 @@ export function initWorkspaceView({ state, elements, announce }) {
         }),
         document.createTextNode(
           ' Matching checksums provide extremely strong evidence of matching content, not absolute proof of identical bytes, authorship, ownership, or malware safety. A checksum from an untrusted source does not prove authenticity; digital signature verification is a future feature.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'password') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side unbiased CSPRNG password generation (crypto.getRandomValues).',
+        }),
+        document.createTextNode(
+          ' Generated passwords remain in transient memory only and are never saved or logged. JavaScript cannot guarantee physical RAM erasure, and the system clipboard may retain copied passwords.'
         )
       );
       return;
@@ -695,6 +710,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     let inspectedMetadata = null;
     let hashControls = null;
     let integrityControls = null;
+    let passwordControls = null;
 
     if (isMetadataTool) {
       metadataPanelEl = createSafeElement('section', {
@@ -862,6 +878,13 @@ export function initWorkspaceView({ state, elements, announce }) {
         processBtn.setAttribute('aria-disabled', String(!canRun));
         return;
       }
+
+      if (tool.id === 'password' && passwordControls) {
+        const canRun = passwordControls.isValid();
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -914,6 +937,31 @@ export function initWorkspaceView({ state, elements, announce }) {
         integrityControls.checksumWrap,
         integrityControls.compareWrap
       );
+    } else if (tool.id === 'password' && capability.available) {
+      const runPasswordGeneration = () => {
+        clearResultAndStage();
+        try {
+          const generated = generatePasswords(passwordControls.getConfig());
+          passwordControls.renderPasswordResults(resultEl, generated);
+          announce(
+            `Generated ${generated.passwords.length} ${generated.passwords.length === 1 ? 'password' : 'passwords'}.`
+          );
+        } catch (err) {
+          const msg = err?.userMessage || 'Password generation failed.';
+          showErrorResult(msg);
+          announce(msg);
+        }
+      };
+      passwordControls = createPasswordGeneratorControls({
+        onChange: updateActionAvailability,
+        onRegenerate: runPasswordGeneration,
+        onClear: () => {
+          clearResultAndStage();
+          announce('Generated passwords cleared.');
+        },
+        announce,
+      });
+      formEl.appendChild(passwordControls.wrap);
     } else {
       for (const field of tool.fields) {
         if (isActiveTool && capability.available && field.type === 'password') {
@@ -1023,6 +1071,22 @@ export function initWorkspaceView({ state, elements, announce }) {
 
     processBtn.onclick = async () => {
       if (!isActiveTool || !capability.available || isProcessing) {
+        return;
+      }
+
+      if (tool.id === 'password' && passwordControls) {
+        clearResultAndStage();
+        try {
+          const generated = generatePasswords(passwordControls.getConfig());
+          passwordControls.renderPasswordResults(resultEl, generated);
+          announce(
+            `Generated ${generated.passwords.length} ${generated.passwords.length === 1 ? 'password' : 'passwords'}.`
+          );
+        } catch (err) {
+          const msg = err?.userMessage || 'Password generation failed.';
+          showErrorResult(msg);
+          announce(msg);
+        }
         return;
       }
 

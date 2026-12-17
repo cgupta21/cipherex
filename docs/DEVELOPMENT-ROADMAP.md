@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.5.0`
+Version: `0.6.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -47,9 +47,16 @@ Version: `0.5.0`
 - Owner-verified `149/149` combined executions (`56/56` Vitest + `78/78` local Playwright in `46.2s` + `15/15` production Playwright on `https://cipherex.pages.dev/` in `32.2s`; `0` failures/skips/retries).
 - Remaining 7 tools stay disabled.
 
-## Phase 05 — Hash Generator & Integrity Verification (Owner-Verified: 149/149 Local Coverage, `v0.5.0`)
+## Phase 05 — Hash Generator & Integrity Verification (Owner-Verified: 167/167 Combined, `v0.5.0`)
 
 - Native Web Crypto `crypto.subtle.digest()` (`SHA-256`, `SHA-384`, `SHA-512`) inside `src/workers/hash.worker.js` (`50 MiB` file limit, `5 MiB` exact UTF-8 text limit, zero new dependencies).
 - Hash Generator (File & UTF-8 Text modes, multi-algorithm selection, copy & `.txt` report download) and Integrity Verification (Mode A expected checksum + Mode B sequential two-file comparison).
-- Owner-verified `149/149` combined local coverage (`62/62` Vitest + `84/87` initial browser run in `51.1s` + `3/3` targeted navigation fix rerun in `8.7s`; `9/9` Phase 05 browser tests passed).
+- Owner-verified `167/167` combined coverage (`62/62` Vitest + `87/87` local browser coverage across initial `84/87` in `51.1s` and targeted `3/3` in `8.7s` + `18/18` production Playwright on `https://cipherex.pages.dev/` in `25.1s` with `0` failures/retries).
 - Remaining 5 tools stay disabled (`Password Generator`, `Secure Archives`, `Digital Signatures`, `Permanent Redaction`, `Batch Processing`).
+
+## Phase 06 — Password Generator (Owner-Verified: 160/160 Combined Local, `v0.6.0`)
+
+- Unbiased CSPRNG password generator (`src/password/password-engine.js`) using `crypto.getRandomValues()`, 32-bit rejection sampling, mandatory category inclusion via uniform candidate rejection, and exact `BigInt` Inclusion-Exclusion entropy.
+- Supports lengths `8–128` (default `24`), bulk generation `1–20`, category toggles, ambiguous-character exclusion, show/hide, explicit Copy/Copy All, Regenerate, Clear, and Reset with transient-only state and zero new dependencies.
+- Owner-verified `160/160` combined local executions (`70/70` Vitest at sign-off + `30/30` Chromium + `30/30` Firefox + `30/30` WebKit in `48.7s`; `0` failures/skips/retries; plus `1` post-sign-off clipboard unit test bringing Vitest to `71/71`).
+- Remaining 4 tools stay disabled (`Secure Archives`, `Digital Signatures`, `Permanent Redaction`, `Batch Processing`).

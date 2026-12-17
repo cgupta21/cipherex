@@ -54,7 +54,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 7 active tools and 5 unavailable tools', async ({
+  test('navigates all 12 workspaces with 8 active tools and 4 unavailable tools', async ({
     page,
   }) => {
     const activeIds = new Set([
@@ -65,6 +65,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
       'metadata',
       'hash',
       'integrity',
+      'password',
     ]);
     await page.goto('/');
 
@@ -72,7 +73,11 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
       await page.goto(`/#tool/${id}`);
       await expect(page.locator('#workspace')).toBeVisible();
       await expect(page.locator('#work-notice')).toBeVisible();
-      await expect(page.locator('#process')).toBeDisabled();
+      if (id === 'password') {
+        await expect(page.locator('#process')).toBeEnabled();
+      } else {
+        await expect(page.locator('#process')).toBeDisabled();
+      }
 
       if (activeIds.has(id)) {
         await expect(page.locator('#work-status')).toHaveText('ACTIVE');
@@ -90,6 +95,12 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
           await expect(page.locator('#integrity-mode-compare')).toBeEnabled();
           await expect(page.locator('#field-hash-algorithm')).toBeEnabled();
           await expect(page.locator('#field-expected-checksum')).toBeEnabled();
+        } else if (id === 'password') {
+          await expect(page.locator('#pw-length-range')).toBeEnabled();
+          await expect(page.locator('#pw-length-number')).toBeEnabled();
+          await expect(page.locator('#pw-quantity')).toBeEnabled();
+          await expect(page.locator('#pw-cat-uppercase')).toBeChecked();
+          await expect(page.locator('#pw-entropy-info')).toContainText('Exact entropy:');
         }
       } else {
         await expect(page.locator('#work-status')).toHaveText('UNAVAILABLE');

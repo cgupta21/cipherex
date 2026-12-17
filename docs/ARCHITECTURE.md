@@ -37,12 +37,15 @@ CIPHEREX/
 │   │   ├── hash-workspace.js      # Hash Generator & Integrity Verification workspace controls
 │   │   ├── icons.js               # Safe SVG icon factory
 │   │   ├── landing.js             # Toolkit grid, category filters, search
+│   │   ├── password-workspace.js  # Password Generator workspace controls & transient result view
 │   │   └── workspace.js           # Workspace sidebar, dropzone, encrypt/decrypt UI, reset
 │   ├── hash/
 │   │   └── hash-engine.js         # Native Web Crypto SHA-256/384/512, hex validation, constant-time compare
 │   ├── metadata/
 │   │   ├── image-metadata.js      # Lossless JPEG, PNG, and WebP metadata inspector & stripper
 │   │   └── pdf-metadata.js        # QPDF-backed PDF /Info and XMP metadata removal & verifier
+│   ├── password/
+│   │   └── password-engine.js     # Unbiased CSPRNG password generator & exact Inclusion-Exclusion entropy
 │   ├── pdf/
 │   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.4.3 wrapper & output verifier
 │   ├── workers/

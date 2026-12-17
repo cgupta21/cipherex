@@ -22,8 +22,9 @@ Phase 05 activates **Hash Generator** (`#tool/hash`) and **Integrity Verificatio
 - **Vitest**: `11` test files, `62` tests passed (including `6` new tests in [hash.test.js](file:///C:/CG_PROJECT/CIPHEREX/tests/unit/hash.test.js)).
 - **Owner Local Playwright Run (Initial)**: `84/87` passed in `51.1s` (`9/9` Phase 05 Hash & Integrity browser tests passed). Three identical failures occurred at `tests/e2e/cipherex.spec.js:80` because the workspace navigation test still expected `#field-password` in every active workspace other than `metadata`.
 - **Corrective Change**: Updated [cipherex.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/cipherex.spec.js) without production code changes to assert `#field-password` only for `encrypt`, `decrypt`, `pdf-protect`, and `pdf-unlock`, and to assert the actual functional controls for `metadata`, `hash`, and `integrity`. Confirmed [production-smoke.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/production-smoke.spec.js) did not contain the outdated `#field-password` assumption.
-- **Targeted Owner Browser Verification**: `3/3` passed in `8.7s`.
-- **Combined Local Coverage**: **`149/149`** across verification runs.
+- **Targeted Owner Browser Verification**: `3/3` passed in `8.7s` (`87/87` local browser coverage across initial and corrected runs).
+- **Owner Production Playwright Run (`https://cipherex.pages.dev/`)**: `18/18` passed (`6/6` Chromium, `6/6` Firefox, `6/6` WebKit, `25.1s`, `0` failures or retries).
+- **Combined Verified Coverage**: **`167/167`** (`62/62` Vitest + `87/87` local browser + `18/18` production browser).
 - **Prepared Production Smoke Suite**: `18` tests in [production-smoke.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/production-smoke.spec.js) (`6` Chromium, `6` Firefox, `6` WebKit), covering both SHA-256 hash generation and integrity verification (`MATCH` and `MISMATCH`).
 - Verified against NIST SHA-256, SHA-384, and SHA-512 known-answer vectors (`""`, `"abc"`) and independent Node.js `node:crypto` digests across binary files, Unicode, significant whitespace, single-byte modification, `50 MiB` boundary, and `MD5`/`SHA-1` rejection.
 

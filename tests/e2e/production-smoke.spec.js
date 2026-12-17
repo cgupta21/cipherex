@@ -92,7 +92,7 @@ function buildSyntheticPdfWithMetadata() {
 }
 
 test.describe('CIPHEREX Production Smoke Suite', () => {
-  test('starts cleanly with production CSP, zero external requests, and 7 active / 5 disabled tools', async ({
+  test('starts cleanly with production CSP, zero external requests, and 8 active / 4 disabled tools', async ({
     page,
     baseURL,
   }) => {
@@ -162,13 +162,18 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       'metadata',
       'hash',
       'integrity',
+      'password',
     ]);
     for (const id of TOOL_IDS) {
       await page.goto(`/#tool/${id}`);
       await expect(page.locator('#work-status')).toHaveText(
         activeIds.has(id) ? 'ACTIVE' : 'UNAVAILABLE'
       );
-      await expect(page.locator('#process')).toBeDisabled();
+      if (id === 'password') {
+        await expect(page.locator('#process')).toBeEnabled();
+      } else {
+        await expect(page.locator('#process')).toBeDisabled();
+      }
     }
 
     const navigationViolations = await page.evaluate(() => window.__cspViolations);
@@ -391,5 +396,33 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     await expect(page.locator('#work-result')).toContainText('MISMATCH — SHA-256', {
       timeout: 30000,
     });
+  });
+
+  test('generates customized passwords locally in production with zero persistent storage', async ({
+    page,
+  }) => {
+    await page.goto('/#tool/password');
+    await expect(page.locator('#pw-entropy-info')).toContainText('Exact entropy:');
+    await page.locator('#pw-length-number').fill('20');
+    await page.locator('#pw-quantity').fill('2');
+    await page.locator('#pw-exclude-ambiguous').check();
+    await page.locator('#process').click();
+
+    await expect(page.locator('.pw-output-value')).toHaveCount(2);
+    const pw0 = (await page.locator('.pw-output-value').nth(0).textContent()).trim();
+    const pw1 = (await page.locator('.pw-output-value').nth(1).textContent()).trim();
+    expect(pw0).toHaveLength(20);
+    expect(pw1).toHaveLength(20);
+    expect(pw0).not.toMatch(/[0Oo1lI|]/);
+    expect(pw1).not.toMatch(/[0Oo1lI|]/);
+
+    const storageCount = await page.evaluate(
+      () => window.localStorage.length + window.sessionStorage.length
+    );
+    expect(storageCount).toBe(0);
+
+    await page.locator('#pw-clear').click();
+    await expect(page.locator('#work-result')).toBeHidden();
+    await expect(page.locator('.pw-output-value')).toHaveCount(0);
   });
 });

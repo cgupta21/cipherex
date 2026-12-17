@@ -77,7 +77,7 @@ export function getEngineCapability(tool) {
     };
   }
 
-  if (typeof Worker === 'undefined') {
+  if (typeof Worker === 'undefined' && tool.id !== 'password') {
     return {
       available: false,
       reason: 'Web Workers are unavailable in this browser environment.',

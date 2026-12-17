@@ -208,11 +208,11 @@ export const TOOLS = Object.freeze([
     title: 'Password Generator',
     category: 'Privacy',
     icon: 'key',
-    description: 'Generate passwords using secure randomness.',
+    description: 'Generate high-entropy passwords locally using unbiased CSPRNG sampling.',
     actionLabel: 'Generate password',
     requiresFile: false,
-    engineStatus: 'unavailable',
-    workerReady: false,
+    engineStatus: 'ready',
+    workerReady: true,
     fileLimits: null,
     fields: [
       {
