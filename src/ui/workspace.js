@@ -1,0 +1,783 @@
+import { TOOLS } from '../core/registry.js';
+import {
+  createSafeElement,
+  evaluatePasswordStrength,
+  formatByteSize,
+  sanitizeFilename,
+  validateSelectedFiles,
+} from '../security/guards.js';
+import {
+  cancelActiveOperation,
+  executeSecurityOperation,
+  getEngineCapability,
+} from '../security/worker-boundary.js';
+import { createToolIcon } from './icons.js';
+
+const MAX_PDF_PASSWORD_BYTES = 127;
+const textEncoder = new TextEncoder();
+
+const STAGE_LABELS = Object.freeze({
+  reading: 'Reading local file…',
+  'loading-engine': 'Loading local QPDF WebAssembly engine…',
+  inspecting: 'Inspecting PDF structure and encryption status…',
+  'deriving-key': 'Deriving key (PBKDF2-HMAC-SHA-256, 600,000 iterations)…',
+  encrypting: 'Encrypting with AES-256-GCM…',
+  decrypting: 'Decrypting and verifying authentication tag…',
+  protecting: 'Encrypting PDF with AES-256 Revision 6…',
+  unlocking: 'Decrypting PDF document…',
+  verifying: 'Verifying output structure and encryption state…',
+  packaging: 'Preparing local download…',
+});
+
+const ACTIVE_TOOL_IDS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock']);
+
+function buildPdfOutputName(originalName, suffix) {
+  const clean = sanitizeFilename(originalName || 'document.pdf');
+  const stem = clean.toLowerCase().endsWith('.pdf') ? clean.slice(0, -4) : clean;
+  return `${stem || 'document'}-${suffix}.pdf`;
+}
+
+/**
+ * Render and manage the active tool workspace, file selection, drag-and-drop,
+ * validation feedback, Phase 02/03 workflows, and reset.
+ */
+export function initWorkspaceView({ state, elements, announce }) {
+  const {
+    categoryEl,
+    titleEl,
+    descEl,
+    statusBadgeEl,
+    noticeEl,
+    navEl,
+    formEl,
+    stageEl,
+    resultEl,
+    processBtn,
+    cancelBtn,
+    resetBtn,
+    footnoteEl,
+  } = elements;
+
+  let activeDownloadUrl = null;
+  let activeOperationHandle = null;
+  let isProcessing = false;
+  let workspaceRenderToken = 0;
+
+  function revokeActiveDownloadUrl() {
+    if (activeDownloadUrl) {
+      try {
+        URL.revokeObjectURL(activeDownloadUrl);
+      } catch {
+        // Ignore revocation errors.
+      }
+      activeDownloadUrl = null;
+    }
+  }
+
+  function clearResultAndStage() {
+    revokeActiveDownloadUrl();
+    if (stageEl) {
+      stageEl.textContent = '';
+      stageEl.hidden = true;
+    }
+    if (resultEl) {
+      resultEl.replaceChildren();
+      resultEl.className = 'work-result';
+      resultEl.removeAttribute('role');
+      resultEl.hidden = true;
+    }
+  }
+
+  function createDisabledField(field) {
+    const wrap = createSafeElement('label', {
+      className: 'field',
+      attrs: { for: `field-${field.id}` },
+    });
+    wrap.appendChild(createSafeElement('span', { text: field.label }));
+
+    if (field.type === 'select') {
+      const select = createSafeElement('select', {
+        attrs: { id: `field-${field.id}`, disabled: '' },
+      });
+      for (const optionText of field.options ?? []) {
+        select.appendChild(createSafeElement('option', { text: optionText }));
+      }
+      wrap.appendChild(select);
+    } else {
+      const input = createSafeElement('input', {
+        attrs: {
+          id: `field-${field.id}`,
+          type: field.type,
+          placeholder: 'Available when engine is implemented',
+          autocomplete: 'off',
+          disabled: '',
+        },
+      });
+      wrap.appendChild(input);
+    }
+
+    return wrap;
+  }
+
+  function createActivePasswordField(field, autocompleteMode, placeholderText) {
+    const wrap = createSafeElement('div', { className: 'field' });
+    const label = createSafeElement('label', {
+      text: field.label,
+      attrs: { for: `field-${field.id}` },
+    });
+
+    const inputRow = createSafeElement('div', { className: 'password-row' });
+    const input = createSafeElement('input', {
+      attrs: {
+        id: `field-${field.id}`,
+        type: 'password',
+        autocomplete: autocompleteMode,
+        placeholder: placeholderText || 'Enter password or passphrase',
+      },
+    });
+
+    const toggleBtn = createSafeElement('button', {
+      className: 'secondary toggle-pw',
+      text: 'Show',
+      attrs: {
+        type: 'button',
+        'aria-pressed': 'false',
+        'aria-label': `Show ${field.label.toLowerCase()}`,
+      },
+    });
+
+    toggleBtn.addEventListener('click', () => {
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      toggleBtn.textContent = reveal ? 'Hide' : 'Show';
+      toggleBtn.setAttribute('aria-pressed', String(reveal));
+      toggleBtn.setAttribute(
+        'aria-label',
+        `${reveal ? 'Hide' : 'Show'} ${field.label.toLowerCase()}`
+      );
+    });
+
+    inputRow.append(input, toggleBtn);
+    wrap.append(label, inputRow);
+    return { wrap, input };
+  }
+
+  function createPdfPermissionsFieldset() {
+    const fieldset = createSafeElement('fieldset', { className: 'perm-fieldset' });
+    fieldset.appendChild(
+      createSafeElement('legend', { text: 'Optional PDF permission restrictions' })
+    );
+
+    const grid = createSafeElement('div', { className: 'perm-grid' });
+    const items = [
+      ['perm-print', 'Allow printing'],
+      ['perm-extract', 'Allow copying content'],
+      ['perm-modify', 'Allow document modification'],
+      ['perm-annotate', 'Allow annotations'],
+    ];
+
+    const checkboxes = {};
+    for (const [id, labelText] of items) {
+      const row = createSafeElement('label', { className: 'check-row', attrs: { for: id } });
+      const box = createSafeElement('input', {
+        attrs: { id, type: 'checkbox', checked: '' },
+      });
+      box.checked = true;
+      row.append(box, createSafeElement('span', { text: labelText }));
+      grid.appendChild(row);
+      checkboxes[id] = box;
+    }
+
+    const note = createSafeElement('p', {
+      className: 'perm-note',
+      text: 'PDF permission restrictions depend on viewer enforcement and are not a substitute for document encryption.',
+    });
+
+    fieldset.append(grid, note);
+    return { fieldset, checkboxes };
+  }
+
+  function renderFileFeedback(fileListEl, errorListEl) {
+    const { selectedFiles, validationErrors } = state.getState();
+
+    errorListEl.replaceChildren();
+    errorListEl.hidden = validationErrors.length === 0;
+    for (const msg of validationErrors) {
+      errorListEl.appendChild(createSafeElement('li', { text: msg }));
+    }
+
+    fileListEl.replaceChildren();
+    for (const entry of selectedFiles) {
+      fileListEl.appendChild(
+        createSafeElement('li', {
+          text: `${entry.displayName} — ${entry.formattedSize} (${entry.type})`,
+        })
+      );
+    }
+  }
+
+  function renderNotice(tool, capability) {
+    if (!noticeEl) {
+      return;
+    }
+    noticeEl.replaceChildren();
+    noticeEl.hidden = false;
+
+    if (!capability.available && tool.engineStatus === 'ready') {
+      noticeEl.append(
+        createSafeElement('strong', { text: 'Secure browser context required.' }),
+        document.createTextNode(` ${capability.reason}`)
+      );
+      return;
+    }
+
+    if (tool.id === 'encrypt') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side AES-256-GCM encryption (PBKDF2-HMAC-SHA-256, 600,000 iterations).',
+        }),
+        document.createTextNode(
+          ' Files are encrypted locally in a Web Worker. Forgotten passwords cannot be recovered—store your passphrase safely.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'decrypt') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side .cipherex v1 authenticated decryption.',
+        }),
+        document.createTextNode(
+          ' Files are verified and decrypted locally in a Web Worker. Restored files download as binary data and are never executed.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'pdf-protect') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side PDF AES-256 Revision 6 encryption (QPDF WebAssembly).',
+        }),
+        document.createTextNode(
+          ' Metadata is encrypted and signed PDFs are rejected to avoid invalidating signatures. PDF encryption differs from CIPHEREX authenticated AES-GCM containers.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'pdf-unlock') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side PDF decryption (QPDF WebAssembly).',
+        }),
+        document.createTextNode(
+          ' Removes document-opening passwords or owner permission restrictions when authorized. Password guessing or cracking is not performed.'
+        )
+      );
+      return;
+    }
+
+    noticeEl.append(
+      createSafeElement('strong', { text: 'Security engine unavailable.' }),
+      document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
+    );
+  }
+
+  function showErrorResult(message) {
+    if (!resultEl) {
+      return;
+    }
+    revokeActiveDownloadUrl();
+    resultEl.replaceChildren();
+    resultEl.className = 'work-result work-result-error';
+    resultEl.setAttribute('role', 'alert');
+    resultEl.append(
+      createSafeElement('strong', { text: 'Operation failed' }),
+      createSafeElement('p', { text: message })
+    );
+    resultEl.hidden = false;
+  }
+
+  function showDownloadResult({ title, detail, filename, buffer }) {
+    if (!resultEl) {
+      return;
+    }
+    revokeActiveDownloadUrl();
+    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+    activeDownloadUrl = URL.createObjectURL(blob);
+
+    resultEl.replaceChildren();
+    resultEl.className = 'work-result work-result-success';
+    resultEl.setAttribute('role', 'status');
+
+    const downloadLink = createSafeElement('a', {
+      className: 'primary',
+      text: `Download ${filename}`,
+      attrs: {
+        href: activeDownloadUrl,
+        download: filename,
+      },
+    });
+
+    resultEl.append(
+      createSafeElement('strong', { text: title }),
+      createSafeElement('p', { text: detail }),
+      downloadLink
+    );
+    resultEl.hidden = false;
+  }
+
+  function renderWorkspace(tool) {
+    workspaceRenderToken += 1;
+    cancelActiveOperation();
+    activeOperationHandle = null;
+    isProcessing = false;
+    clearResultAndStage();
+    state.setActiveTool(tool);
+
+    const capability = getEngineCapability(tool);
+    const isActiveTool = ACTIVE_TOOL_IDS.has(tool.id);
+    const isPdfTool = tool.id === 'pdf-protect' || tool.id === 'pdf-unlock';
+
+    categoryEl.textContent = isActiveTool
+      ? `${tool.category.toUpperCase()} / ${isPdfTool ? 'CLIENT-SIDE QPDF WASM' : 'CLIENT-SIDE WEB CRYPTO'}`
+      : `${tool.category.toUpperCase()} / ENGINE UNAVAILABLE`;
+    titleEl.textContent = tool.title;
+    descEl.textContent = tool.description;
+    statusBadgeEl.textContent = isActiveTool ? 'ACTIVE' : 'UNAVAILABLE';
+    statusBadgeEl.className = `status${isActiveTool ? ' status-active' : ''}`;
+
+    processBtn.textContent = tool.actionLabel;
+    processBtn.disabled = true;
+    processBtn.setAttribute('aria-disabled', 'true');
+    if (cancelBtn) {
+      cancelBtn.hidden = true;
+      cancelBtn.disabled = false;
+    }
+
+    if (footnoteEl) {
+      footnoteEl.textContent = isActiveTool
+        ? 'Your original file is preserved locally. Passwords and file contents are never stored or transmitted.'
+        : 'Only local file metadata (name, size, MIME type) is displayed. File contents are never read or transmitted.';
+    }
+
+    renderNotice(tool, capability);
+
+    navEl.replaceChildren();
+    for (const item of TOOLS) {
+      const link = createSafeElement('a', {
+        attrs: {
+          href: `#tool/${item.id}`,
+          'aria-current': item.id === tool.id ? 'page' : null,
+        },
+      });
+      link.append(createToolIcon(item.icon), createSafeElement('span', { text: item.title }));
+      navEl.appendChild(link);
+    }
+
+    formEl.replaceChildren();
+
+    let fileListEl = null;
+    let errorListEl = null;
+
+    if (tool.requiresFile && tool.fileLimits) {
+      const isMultiple = tool.fileLimits.maxFiles > 1;
+      const acceptAttr = Array.isArray(tool.fileLimits.acceptExtensions)
+        ? [...tool.fileLimits.acceptExtensions, ...(tool.fileLimits.acceptMimeTypes ?? [])].join(
+            ','
+          )
+        : null;
+
+      const dropZone = createSafeElement('label', {
+        className: 'drop',
+        attrs: { for: 'file-picker' },
+      });
+
+      const fileInput = createSafeElement('input', {
+        attrs: {
+          id: 'file-picker',
+          type: 'file',
+          'aria-label': `Choose ${isMultiple ? 'files' : 'a file'} for ${tool.title}`,
+          multiple: isMultiple ? '' : null,
+          accept: acceptAttr,
+        },
+      });
+
+      const limitSummary = `Max ${tool.fileLimits.maxFiles} ${
+        isMultiple ? 'files' : 'file'
+      } · up to ${formatByteSize(tool.fileLimits.maxFileSizeBytes)} each`;
+
+      dropZone.append(
+        createToolIcon(tool.icon),
+        createSafeElement('strong', {
+          text: `Drop ${isMultiple ? 'files' : 'a file'} here or choose locally`,
+        }),
+        fileInput,
+        createSafeElement('small', { text: limitSummary })
+      );
+
+      errorListEl = createSafeElement('ul', {
+        className: 'error-list',
+        attrs: { role: 'alert', 'aria-live': 'assertive', hidden: '' },
+      });
+
+      fileListEl = createSafeElement('ul', {
+        className: 'file-list',
+        attrs: { 'aria-live': 'polite' },
+      });
+
+      const handleFiles = (rawFiles) => {
+        clearResultAndStage();
+        const { validFiles, errors } = validateSelectedFiles(rawFiles, tool.fileLimits);
+        state.setFiles(validFiles, errors);
+        renderFileFeedback(fileListEl, errorListEl);
+        updateActionAvailability();
+
+        if (errors.length > 0 && validFiles.length === 0) {
+          announce(errors[0]);
+        } else if (validFiles.length > 0) {
+          announce(`Selected ${validFiles.length} ${validFiles.length === 1 ? 'file' : 'files'}.`);
+        }
+      };
+
+      fileInput.addEventListener('change', () => {
+        handleFiles(fileInput.files);
+      });
+
+      dropZone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropZone.classList.add('is-dragover');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('is-dragover');
+      });
+
+      dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('is-dragover');
+        if (event.dataTransfer?.files) {
+          handleFiles(event.dataTransfer.files);
+        }
+      });
+
+      formEl.append(dropZone, errorListEl, fileListEl);
+      renderFileFeedback(fileListEl, errorListEl);
+    }
+
+    const fieldGrid = createSafeElement('div', { className: 'field-grid' });
+    let passwordInput = null;
+    let confirmInput = null;
+    let ownerPasswordInput = null;
+    let strengthEl = null;
+    let matchEl = null;
+    let ownerHintEl = null;
+    let authCheckbox = null;
+    let permissionBoxes = null;
+
+    function updateActionAvailability() {
+      if (!isActiveTool || !capability.available || isProcessing) {
+        processBtn.disabled = true;
+        processBtn.setAttribute('aria-disabled', 'true');
+        return;
+      }
+
+      const { selectedFiles } = state.getState();
+      const hasFile = selectedFiles.length === 1 && Boolean(selectedFiles[0]?.fileRef);
+      const pw = passwordInput?.value ?? '';
+
+      if (tool.id === 'pdf-unlock') {
+        const pwByteLen = textEncoder.encode(pw).byteLength;
+        const canRun =
+          hasFile && Boolean(authCheckbox?.checked) && pwByteLen <= MAX_PDF_PASSWORD_BYTES;
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
+
+      const hasPassword = pw.length > 0;
+      const matches = tool.id === 'decrypt' || pw === (confirmInput?.value ?? '');
+      let withinPdfLimit = true;
+      if (tool.id === 'pdf-protect') {
+        const ownerPw = ownerPasswordInput?.value ?? '';
+        withinPdfLimit =
+          textEncoder.encode(pw).byteLength <= MAX_PDF_PASSWORD_BYTES &&
+          textEncoder.encode(ownerPw).byteLength <= MAX_PDF_PASSWORD_BYTES;
+      }
+
+      const canRun = hasFile && hasPassword && matches && withinPdfLimit;
+      processBtn.disabled = !canRun;
+      processBtn.setAttribute('aria-disabled', String(!canRun));
+    }
+
+    for (const field of tool.fields) {
+      if (isActiveTool && capability.available && field.type === 'password') {
+        const isCreation = tool.id === 'encrypt' || tool.id === 'pdf-protect';
+        const autocompleteMode = isCreation ? 'new-password' : 'current-password';
+        const placeholder =
+          field.id === 'owner-password'
+            ? 'Leave blank for secure random owner password'
+            : tool.id === 'pdf-unlock'
+              ? 'Leave blank if only owner restrictions exist'
+              : 'Enter password or passphrase';
+
+        const { wrap, input } = createActivePasswordField(field, autocompleteMode, placeholder);
+
+        if (field.id === 'password') {
+          passwordInput = input;
+          if (isCreation) {
+            strengthEl = createSafeElement('small', {
+              className: 'field-hint',
+              text: 'Enter a non-empty password or passphrase.',
+            });
+            wrap.appendChild(strengthEl);
+          }
+        } else if (field.id === 'confirm-password') {
+          confirmInput = input;
+          matchEl = createSafeElement('small', { className: 'field-hint', text: '' });
+          wrap.appendChild(matchEl);
+        } else if (field.id === 'owner-password') {
+          ownerPasswordInput = input;
+          ownerHintEl = createSafeElement('small', {
+            className: 'field-hint',
+            text: 'Optional. If blank, a random 32-character owner password is generated.',
+          });
+          wrap.appendChild(ownerHintEl);
+        }
+
+        input.addEventListener('input', () => {
+          if (isCreation && strengthEl && passwordInput) {
+            const pwBytes = textEncoder.encode(passwordInput.value).byteLength;
+            if (tool.id === 'pdf-protect' && pwBytes > MAX_PDF_PASSWORD_BYTES) {
+              strengthEl.textContent = `Exceeds ${MAX_PDF_PASSWORD_BYTES}-byte PDF R=6 limit (${pwBytes} bytes).`;
+              strengthEl.dataset.strength = 'weak';
+            } else {
+              const strength = evaluatePasswordStrength(passwordInput.value);
+              strengthEl.textContent = strength.label;
+              strengthEl.dataset.strength = strength.level;
+            }
+          }
+          if (isCreation && matchEl && passwordInput && confirmInput) {
+            if (!confirmInput.value) {
+              matchEl.textContent = '';
+              matchEl.dataset.match = '';
+            } else if (passwordInput.value === confirmInput.value) {
+              matchEl.textContent = 'Passwords match.';
+              matchEl.dataset.match = 'ok';
+            } else {
+              matchEl.textContent = 'Passwords do not match.';
+              matchEl.dataset.match = 'mismatch';
+            }
+          }
+          if (tool.id === 'pdf-protect' && ownerHintEl && ownerPasswordInput) {
+            const ownerBytes = textEncoder.encode(ownerPasswordInput.value).byteLength;
+            if (ownerBytes > MAX_PDF_PASSWORD_BYTES) {
+              ownerHintEl.textContent = `Owner password exceeds ${MAX_PDF_PASSWORD_BYTES}-byte limit (${ownerBytes} bytes).`;
+              ownerHintEl.dataset.strength = 'weak';
+            } else {
+              ownerHintEl.textContent =
+                'Optional. If blank, a random 32-character owner password is generated.';
+              ownerHintEl.dataset.strength = '';
+            }
+          }
+          updateActionAvailability();
+        });
+
+        fieldGrid.appendChild(wrap);
+      } else {
+        fieldGrid.appendChild(createDisabledField(field));
+      }
+    }
+
+    formEl.appendChild(fieldGrid);
+
+    if (tool.id === 'pdf-protect' && capability.available) {
+      const perms = createPdfPermissionsFieldset();
+      permissionBoxes = perms.checkboxes;
+      formEl.appendChild(perms.fieldset);
+    }
+
+    if (tool.id === 'pdf-unlock' && capability.available) {
+      const authWrap = createSafeElement('label', {
+        className: 'check-row auth-confirm',
+        attrs: { for: 'field-auth-confirm' },
+      });
+      authCheckbox = createSafeElement('input', {
+        attrs: { id: 'field-auth-confirm', type: 'checkbox' },
+      });
+      authCheckbox.addEventListener('change', updateActionAvailability);
+      authWrap.append(
+        authCheckbox,
+        createSafeElement('span', {
+          text: 'I confirm that I own this document or am authorized to remove its protection.',
+        })
+      );
+      formEl.appendChild(authWrap);
+    }
+
+    processBtn.onclick = async () => {
+      if (!isActiveTool || !capability.available || isProcessing) {
+        return;
+      }
+
+      const { selectedFiles } = state.getState();
+      const fileEntry = selectedFiles[0];
+      const pw = passwordInput?.value ?? '';
+      const ownerPw = ownerPasswordInput?.value ?? '';
+
+      if (!fileEntry?.fileRef) {
+        return;
+      }
+      if (tool.id !== 'pdf-unlock' && pw.length === 0) {
+        return;
+      }
+      if (
+        (tool.id === 'encrypt' || tool.id === 'pdf-protect') &&
+        pw !== (confirmInput?.value ?? '')
+      ) {
+        showErrorResult('Passwords do not match.');
+        return;
+      }
+
+      clearResultAndStage();
+      isProcessing = true;
+      updateActionAvailability();
+      if (cancelBtn) {
+        cancelBtn.hidden = false;
+      }
+      if (stageEl) {
+        stageEl.textContent = STAGE_LABELS.reading;
+        stageEl.hidden = false;
+      }
+
+      const permissions =
+        tool.id === 'pdf-protect' && permissionBoxes
+          ? {
+              print: permissionBoxes['perm-print'].checked,
+              extract: permissionBoxes['perm-extract'].checked,
+              modify: permissionBoxes['perm-modify'].checked,
+              annotate: permissionBoxes['perm-annotate'].checked,
+            }
+          : null;
+
+      const renderToken = workspaceRenderToken;
+      const handle = executeSecurityOperation(tool, {
+        file: fileEntry.fileRef,
+        password: pw,
+        ownerPassword: ownerPw,
+        permissions,
+        onStage: (stage) => {
+          if (renderToken !== workspaceRenderToken) {
+            return;
+          }
+          if (stageEl) {
+            stageEl.textContent = STAGE_LABELS[stage] || 'Processing locally…';
+            stageEl.hidden = false;
+          }
+        },
+      });
+      activeOperationHandle = handle;
+
+      try {
+        const result = await handle.promise;
+        if (renderToken !== workspaceRenderToken) {
+          return;
+        }
+        if (tool.id === 'encrypt') {
+          showDownloadResult({
+            title: 'Encryption complete',
+            detail: `Encrypted container size: ${formatByteSize(result.buffer.byteLength)}. Original filename is stored inside the encrypted payload.`,
+            filename: 'encrypted-file.cipherex',
+            buffer: result.buffer,
+          });
+          announce('File encrypted and ready for download.');
+        } else if (tool.id === 'decrypt') {
+          const safeName = sanitizeFilename(result.metadata?.name || 'restored-file');
+          showDownloadResult({
+            title: 'Decryption & verification complete',
+            detail: `Restored file: ${safeName} (${formatByteSize(result.buffer.byteLength)}).`,
+            filename: safeName,
+            buffer: result.buffer,
+          });
+          announce(`File decrypted as ${safeName}.`);
+        } else if (tool.id === 'pdf-protect') {
+          const outName = buildPdfOutputName(fileEntry.displayName, 'protected');
+          showDownloadResult({
+            title: 'PDF protection & verification complete',
+            detail: `Protected PDF (${result.metadata?.pageCount ?? '?'} pages, AES-256 Revision 6): ${outName} (${formatByteSize(result.buffer.byteLength)}).`,
+            filename: outName,
+            buffer: result.buffer,
+          });
+          announce(`Protected PDF ready for download as ${outName}.`);
+        } else if (tool.id === 'pdf-unlock') {
+          const outName = buildPdfOutputName(fileEntry.displayName, 'unlocked');
+          showDownloadResult({
+            title: 'PDF unlocked & verified',
+            detail: `Unlocked PDF (${result.metadata?.pageCount ?? '?'} pages): ${outName} (${formatByteSize(result.buffer.byteLength)}).`,
+            filename: outName,
+            buffer: result.buffer,
+          });
+          announce(`Unlocked PDF ready for download as ${outName}.`);
+        }
+      } catch (error) {
+        if (renderToken !== workspaceRenderToken) {
+          return;
+        }
+        const message =
+          error && typeof error.userMessage === 'string'
+            ? error.userMessage
+            : 'Security operation failed.';
+        showErrorResult(message);
+        announce(message);
+      } finally {
+        if (passwordInput) passwordInput.value = '';
+        if (confirmInput) confirmInput.value = '';
+        if (ownerPasswordInput) ownerPasswordInput.value = '';
+        if (renderToken === workspaceRenderToken) {
+          if (strengthEl) {
+            strengthEl.textContent = 'Enter a non-empty password or passphrase.';
+            strengthEl.dataset.strength = 'empty';
+          }
+          if (matchEl) {
+            matchEl.textContent = '';
+            matchEl.dataset.match = '';
+          }
+          isProcessing = false;
+          activeOperationHandle = null;
+          if (cancelBtn) {
+            cancelBtn.hidden = true;
+          }
+          if (stageEl) {
+            stageEl.hidden = true;
+          }
+          updateActionAvailability();
+        }
+      }
+    };
+
+    if (cancelBtn) {
+      cancelBtn.onclick = () => {
+        if (activeOperationHandle) {
+          activeOperationHandle.cancel();
+        }
+      };
+    }
+
+    updateActionAvailability();
+  }
+
+  resetBtn.addEventListener('click', () => {
+    const { activeTool } = state.getState();
+    if (!activeTool) {
+      return;
+    }
+    cancelActiveOperation();
+    state.resetWorkspace();
+    renderWorkspace(activeTool);
+    announce(`${activeTool.title} workspace reset.`);
+  });
+
+  return { renderWorkspace };
+}

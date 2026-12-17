@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>CIPHEREX — File Security Toolkit</title>
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="header">
+      <div class="header-inner">
+        <a href="#home" class="brand" aria-label="CIPHEREX home">
+          <svg viewBox="0 0 200 180" aria-hidden="true">
+            <path class="silver" d="M100 8 139 71 105 71 99 61 38 170 4 170Z" />
+            <path class="gold" d="M106 86H142L94 170 56 170Z" />
+            <path class="silver" d="M129 86H148L169 123H134L125 109Z M132 138H177L197 170H112Z" />
+          </svg>
+          <span>CIPHER<span class="accent">EX</span></span>
+        </a>
+
+        <nav aria-label="Main navigation">
+          <a href="#home" id="home-nav">Home</a>
+          <a href="#tools" id="tools-nav">Toolkit</a>
+          <details class="more" id="more-tools">
+            <summary>More tools</summary>
+            <div class="menu" role="region" aria-label="Ecosystem tools">
+              <a href="https://gravipress.pages.dev/" target="_blank" rel="noopener noreferrer"
+                >GRAVIPRESS</a
+              >
+              <a href="https://prismex.pages.dev/" target="_blank" rel="noopener noreferrer"
+                >PRISMEX</a
+              >
+              <span class="pending-link">REVIX — URL pending</span>
+            </div>
+          </details>
+          <button
+            id="theme"
+            type="button"
+            aria-label="Switch to light theme"
+            aria-pressed="false"
+            title="Switch theme"
+          >
+            ☀
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+      <section id="landing" class="container">
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="dot"></span> LOCAL BROWSER WORKSPACE</div>
+            <h1>Protection<br />starts <span class="accent">here.</span></h1>
+            <p class="lead">
+              Encryption, integrity and privacy tools in one structured workspace. Local
+              browser-based file protection with zero uploads.
+            </p>
+            <div class="actions">
+              <a class="primary" href="#tools">Explore toolkit <span aria-hidden="true">↗</span></a>
+              <button class="secondary" id="replay" type="button">Replay animation</button>
+            </div>
+            <div class="trust">
+              <span>Client-side UI</span>
+              <span>No account</span>
+              <span>No file uploads</span>
+            </div>
+          </div>
+
+          <div class="blueprint" id="blueprint" aria-label="CIPHEREX Keystone Lock logo animation">
+            <span class="corner tl" aria-hidden="true"></span>
+            <span class="corner tr" aria-hidden="true"></span>
+            <span class="corner bl" aria-hidden="true"></span>
+            <span class="corner br" aria-hidden="true"></span>
+            <span class="diagram-label" aria-hidden="true">CX / 01</span>
+            <span class="diagram-label bottom" aria-hidden="true">KEYSTONE LOCK</span>
+
+            <svg class="hero-logo" viewBox="0 0 280 230" role="img" aria-label="Triangular Cipher">
+              <g transform="translate(40 23)">
+                <g class="part left">
+                  <path class="silver" d="M100 8 139 71 105 71 99 61 38 170 4 170Z" />
+                </g>
+                <g class="part right">
+                  <path
+                    class="silver"
+                    d="M129 86H148L169 123H134L125 109Z M132 138H177L197 170H112Z"
+                  />
+                </g>
+                <g class="part keystone">
+                  <path class="gold" d="M106 86H142L94 170 56 170Z" />
+                </g>
+              </g>
+            </svg>
+
+            <div class="diagram-word">CIPHER<span class="accent">EX</span></div>
+          </div>
+        </div>
+
+        <section class="tool-section" id="tool-section" aria-labelledby="toolkit-heading">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">SECURITY TOOLKIT</div>
+              <h2 id="toolkit-heading">Choose your tool</h2>
+            </div>
+            <label class="search" for="search">
+              <span aria-hidden="true">⌕</span>
+              <input
+                id="search"
+                type="search"
+                placeholder="Find a tool…"
+                aria-label="Find a security tool"
+              />
+            </label>
+          </div>
+
+          <div id="filters" class="filters" role="group" aria-label="Tool categories"></div>
+          <div id="tool-grid" class="tool-grid"></div>
+          <p id="empty" class="empty-state" hidden>No matching tools found.</p>
+        </section>
+      </section>
+
+      <section id="workspace" class="container workspace" hidden>
+        <a href="#tools" class="back">← All tools</a>
+        <div class="work-layout">
+          <aside class="sidebar">
+            <div class="eyebrow">TOOLKIT</div>
+            <nav id="tool-nav" aria-label="Security tools"></nav>
+          </aside>
+
+          <section class="work-main" aria-labelledby="work-title">
+            <div class="work-heading">
+              <div>
+                <div class="eyebrow" id="work-category"></div>
+                <h1 id="work-title"></h1>
+                <p id="work-desc"></p>
+              </div>
+              <span class="status" id="work-status">UNAVAILABLE</span>
+            </div>
+
+            <div class="notice" id="work-notice" role="note">
+              <strong>Security engine unavailable in Phase 01.</strong>
+              This workspace is a Phase 01 UI foundation. It does not encrypt, decrypt, sign,
+              redact, or verify files. Processing controls remain disabled until Phase 02+.
+            </div>
+
+            <div id="work-form"></div>
+
+            <div id="work-stage" class="work-stage" aria-live="polite" hidden></div>
+            <div id="work-result" class="work-result" hidden></div>
+
+            <div class="work-actions">
+              <button class="primary" id="process" type="button" disabled aria-disabled="true">
+                Process
+              </button>
+              <button class="secondary" id="cancel-op" type="button" hidden>Cancel</button>
+              <button class="secondary" id="reset" type="button">Reset</button>
+            </div>
+
+            <p class="muted" id="work-footnote">
+              Only local file metadata (name, size, MIME type) is displayed. File contents are never
+              read or transmitted.
+            </p>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <span
+          ><span class="dot" aria-hidden="true"></span> Phase 03 · Client-side Crypto &amp; PDF
+          WASM</span
+        >
+        <span>CIPHEREX v0.3.0 &nbsp;·&nbsp; 4 security tools active</span>
+      </div>
+    </footer>
+
+    <noscript>JavaScript is required to use the CIPHEREX workspace.</noscript>
+  </body>
+</html>

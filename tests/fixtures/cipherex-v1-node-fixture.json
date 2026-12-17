@@ -1,0 +1,11 @@
+{
+  "description": "Permanent CIPHEREX v1 compatibility fixture generated independently via Node.js node:crypto",
+  "formatVersion": 1,
+  "algorithm": "AES-256-GCM",
+  "kdf": "PBKDF2-HMAC-SHA-256",
+  "iterations": 600000,
+  "password": "  NodeFixture 🚀 Passphrase  ",
+  "expectedFilename": "node-generated-🔐.bin",
+  "expectedPlaintextHex": "00017f80feff434950",
+  "containerHex": "434950484552455801010100000927c0101112131415161718191a1b1c1d1e1f202122232425262728292a2bccc215da4f571dd061462c1b8548513704b2a151b0d78b24e43c1c11d11019b3307327b734ea092338882ff9c5f9ac6c4e264c847627b002d9976cf77ac8f6153fae596fd899f3e1089e10d690f9133af5d87f455c23ce2b5a482295e203d0508bb76aeff1f6973cdb990ab4533658c88d764b0c415e512a3f05bc0ea5d127d96b657b7f85aa91"
+}
