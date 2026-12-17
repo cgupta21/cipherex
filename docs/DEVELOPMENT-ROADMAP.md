@@ -34,6 +34,11 @@ Version: `0.3.0`
 - Replaced `@neslinesli93/qpdf-wasm@0.3.1` (QPDF `12.2.0`) with `@wasm-zoo/qpdf@0.1.2` (upstream QPDF `12.4.3`, SLSA v1 OIDC provenance) to remediate `GHSA-32m2-2vwh-qvhw`, `GHSA-248r-xqc3-9538`, and `GHSA-8gqx-h23j-2xx8`.
 - Closed remaining PDF verification gaps (embedded version check, bookmarks/annotations/forms/rotation/attachments preservation, exact `25 MiB` boundary, malformed xref streams, worker error recovery).
 
+## Phase 03B — Initial Deployment Verification (Owner-Verified: 9/9 Prod Smoke, 125/125 Combined)
+
+- Deployed `v0.3.0` to `https://cipherex.pages.dev/` with verified commit parity and byte-for-byte asset/WASM (`application/wasm`) SHA-256 match.
+- Hardened `public/_headers` (`frame-ancestors 'none'`, `browsing-topics=()`), documented Cloudflare edge CORS/NEL headers, and verified `9/9` production Playwright smoke tests (`10.8s`, `0` retries).
+
 ## Phase 03 — Integrity, Hashing & Password Generation (Planned)
 
 - **Hash Generator** & **Integrity Verification**: Streaming SHA-256 / SHA-512.

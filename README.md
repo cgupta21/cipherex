@@ -1,7 +1,9 @@
-# CIPHEREX (`v0.3.0` — Phase 03A Verified)
+# CIPHEREX (`v0.3.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
+- **Production URL**: https://cipherex.pages.dev/
+- **Repository**: https://github.com/cgupta21/cipherex
 - **Design System**: 07 — Architectural Blueprint
 - **Logo**: 08 — Triangular Cipher
 - **Signature Animation**: 06 — Keystone Lock
@@ -35,7 +37,7 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - **Build command**: `npm run build`
 - **Build output directory**: `dist`
 - **Node.js version**: `26.15.0` (pinned via `.nvmrc`)
-- **HTTP Security Headers**: Configured in `public/_headers` (copied to `dist/_headers` during build), enforcing CSP (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and restrictive `Permissions-Policy`.
+- **HTTP Security Headers**: Configured in `public/_headers` (copied to `dist/_headers` during build), enforcing CSP (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and restrictive `Permissions-Policy`.
 
 ## Current Verification Status
 
@@ -44,6 +46,8 @@ npx playwright test --project=chromium --project=firefox --project=webkit
   - `24` Chromium tests (Playwright)
   - `24` Firefox tests (Playwright)
   - `24` WebKit tests (Playwright)
+- **Phase 03B Production Verification (`https://cipherex.pages.dev/`)**: `9/9` passed (`3/3` Chromium, `3/3` Firefox, `3/3` WebKit, `0` retries, `10.8s`).
+- **Combined Verified Coverage**: **`125/125`** (`44` Vitest + `72` local Playwright + `9` production Playwright).
 
 ## Documentation
 
@@ -58,3 +62,5 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Phase 02 Report](docs/PHASE-02-REPORT.md)
 - [Phase 02A Report](docs/PHASE-02A-REPORT.md)
 - [Phase 03 Report](docs/PHASE-03-REPORT.md)
+- [Phase 03A Report](docs/PHASE-03A-REPORT.md)
+- [Phase 03B Deployment Verification](docs/PHASE-03B-REPORT.md)

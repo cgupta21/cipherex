@@ -3,6 +3,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+playwright-report-prod/
 playwright/.cache/
 .vite/
 .wrangler/
