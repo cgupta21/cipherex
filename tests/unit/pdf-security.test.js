@@ -177,4 +177,20 @@ describe('Phase 03 QPDF WASM PDF Security Engine', () => {
     });
     expect(res2.exitCode).toBe(0);
   });
+
+  it('supports user and owner passwords starting with a hyphen (-)', async () => {
+    const samplePdf = buildMinimalPdf({ pageCount: 1 });
+    const protectedRes = await protectPdf(samplePdf, {
+      userPassword: '-user-leading-dash',
+      ownerPassword: '-owner-leading-dash',
+    });
+    const info = await inspectPdf(protectedRes.outputBytes, '-user-leading-dash');
+    expect(info.encrypted).toBe(true);
+    expect(info.pageCount).toBe(1);
+
+    const unlocked = await unlockPdf(protectedRes.outputBytes, {
+      password: '-user-leading-dash',
+    });
+    expect(unlocked.pageCount).toBe(1);
+  });
 });

@@ -54,10 +54,10 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 4 active tools and 8 unavailable tools', async ({
+  test('navigates all 12 workspaces with 5 active tools and 7 unavailable tools', async ({
     page,
   }) => {
-    const activeIds = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock']);
+    const activeIds = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
     await page.goto('/');
 
     for (const id of TOOL_IDS) {
@@ -68,7 +68,9 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
 
       if (activeIds.has(id)) {
         await expect(page.locator('#work-status')).toHaveText('ACTIVE');
-        await expect(page.locator('#field-password')).toBeEnabled();
+        if (id !== 'metadata') {
+          await expect(page.locator('#field-password')).toBeEnabled();
+        }
       } else {
         await expect(page.locator('#work-status')).toHaveText('UNAVAILABLE');
         const fields = page.locator('#work-form input:not([type="file"]), #work-form select');

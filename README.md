@@ -1,4 +1,4 @@
-# CIPHEREX (`v0.3.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v0.4.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
@@ -9,16 +9,19 @@ Privacy-first browser-based file security and protection application.
 - **Signature Animation**: 06 — Keystone Lock
 - **License**: MIT (free and open-source)
 
-## Implemented Functionality (4 of 12 Tools Active)
+## Implemented Functionality (5 of 12 Tools Active)
 
 - **File Encryption & File Decryption** (Phase 02 / 02A, owner-verified `93/93`):
   - Native Web Crypto API (`AES-256-GCM`, `128`-bit tag, `PBKDF2-HMAC-SHA-256` with `600,000` iterations, `16`-byte random salt, `12`-byte random IV, non-extractable `CryptoKey`).
   - Deterministic `.cipherex` v1 binary container (`50 MiB` plaintext limit).
-- **PDF Protection & PDF Unlocking** (Phase 03 / 03A, owner-verified `116/116`):
+- **PDF Protection & PDF Unlocking** (Phase 03 / 03A, owner-verified `116/116`, hardened in `v0.4.0`):
   - Self-hosted, lazy-loaded `@wasm-zoo/qpdf@0.1.2` (upstream QPDF `12.4.3`) running in a dedicated Web Worker (`src/workers/pdf.worker.js`).
-  - `AES-256` Revision `6` PDF encryption, metadata encryption, optional owner password & permission flags, signed-PDF rejection, `25 MiB` PDF limit, and mandatory output verification.
-- **Disabled / Planned Functionality (8 Remaining Tools)**:
-  - Metadata Removal, Hash Generator, Integrity Verification, Password Generator, Secure Archives, Digital Signatures, Permanent Redaction, and Batch Processing remain **disabled** (`UNAVAILABLE`).
+  - `AES-256` Revision `6` PDF encryption, metadata encryption, optional owner password & permission flags, safe handling of passwords starting with `-` (`--user-password=...` / `--owner-password=...`), signed-PDF rejection, `25 MiB` PDF limit, and mandatory output verification.
+- **Metadata Removal** (Phase 04, owner-verified `134/134`):
+  - Dedicated Web Worker (`src/workers/metadata.worker.js`) for local inspection and lossless removal across **JPEG/JPG** (including progressive/multi-scan JPEGs), **PNG**, **WebP**, and **PDF** (`25 MiB` limit).
+  - Preserves a minimal 26-byte orientation-only EXIF tag (`0x0112`) for `Orientation=2..8` without re-encoding pixels (stripping camera, GPS, dates, XMP, and IPTC), removes PDF `/Info` (including `ModDate`) and Catalog `/Metadata` XMP, and discloses remaining limitations (not permanent redaction; does not strip page text/graphics, watermarks, attachment metadata, or embedded-image metadata).
+- **Disabled / Planned Functionality (7 Remaining Tools)**:
+  - Hash Generator, Integrity Verification, Password Generator, Secure Archives, Digital Signatures, Permanent Redaction, and Batch Processing remain **disabled** (`UNAVAILABLE`).
 
 ## Quick Start & Verification Commands
 
@@ -41,13 +44,12 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
-- **Phase 03A Owner Verification**: `116/116` total passing executions (`0` failures, `0` skips):
-  - `44` unit & integration tests (Vitest)
-  - `24` Chromium tests (Playwright)
-  - `24` Firefox tests (Playwright)
-  - `24` WebKit tests (Playwright)
+- **Phase 04 Owner Verification (`v0.4.0`)**: **`134/134`** combined local passing executions (`0` failures, `0` skips, `0` retries; browser run `46.2s`):
+  - `56/56` unit & integration tests (Vitest)
+  - `26/26` Chromium tests (Playwright)
+  - `26/26` Firefox tests (Playwright)
+  - `26/26` WebKit tests (Playwright)
 - **Phase 03B Production Verification (`https://cipherex.pages.dev/`)**: `9/9` passed (`3/3` Chromium, `3/3` Firefox, `3/3` WebKit, `0` retries, `10.8s`).
-- **Combined Verified Coverage**: **`125/125`** (`44` Vitest + `72` local Playwright + `9` production Playwright).
 
 ## Documentation
 
@@ -55,6 +57,7 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Cryptographic Design](docs/CRYPTOGRAPHIC-DESIGN.md)
 - [Encrypted File Format v1](docs/CIPHEREX-FILE-FORMAT-V1.md)
 - [PDF Security Design](docs/PDF-SECURITY-DESIGN.md)
+- [Metadata Removal Design](docs/METADATA-REMOVAL-DESIGN.md)
 - [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md)
@@ -64,3 +67,4 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Phase 03 Report](docs/PHASE-03-REPORT.md)
 - [Phase 03A Report](docs/PHASE-03A-REPORT.md)
 - [Phase 03B Deployment Verification](docs/PHASE-03B-REPORT.md)
+- [Phase 04 Report](docs/PHASE-04-REPORT.md)

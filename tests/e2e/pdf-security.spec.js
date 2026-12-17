@@ -68,6 +68,8 @@ test.describe('Phase 03 PDF Security E2E', () => {
     page,
     browserName,
   }, testInfo) => {
+    // Aligned with 90s PDF worker operation timeout across protect + wrong-pw + unlock steps
+    test.setTimeout(120000);
     const tempDir = await mkdtemp(
       join(tmpdir(), `cipherex-pdf-${browserName}-${testInfo.workerIndex}-`)
     );
@@ -86,9 +88,17 @@ test.describe('Phase 03 PDF Security E2E', () => {
       await expect(page.locator('#process')).toBeEnabled();
       await page.locator('#process').click();
 
-      const encDlPromise = page.waitForEvent('download');
       const encLink = page.locator('#work-result a[download="sample-protected.pdf"]');
-      await expect(encLink).toBeVisible({ timeout: 30000 });
+      await expect(encLink.or(page.locator('#work-result.work-result-error'))).toBeVisible({
+        timeout: 90000,
+      });
+      if (await page.locator('#work-result.work-result-error').isVisible()) {
+        throw new Error(
+          `Unexpected PDF protection error: ${await page.locator('#work-result').textContent()}`
+        );
+      }
+      await expect(encLink).toBeVisible();
+      const encDlPromise = page.waitForEvent('download');
       await encLink.click();
       const encDl = await encDlPromise;
       await encDl.saveAs(protectedPath);
@@ -105,16 +115,24 @@ test.describe('Phase 03 PDF Security E2E', () => {
       await expect(page.locator('#process')).toBeEnabled();
       await page.locator('#process').click();
       await expect(page.locator('#work-result')).toContainText(/incorrect|password/i, {
-        timeout: 30000,
+        timeout: 90000,
       });
 
       // Valid unlock
       await page.locator('#field-password').fill('pdf-open-secret');
       await page.locator('#process').click();
 
-      const decDlPromise = page.waitForEvent('download');
       const decLink = page.locator('#work-result a[download="sample-protected-unlocked.pdf"]');
-      await expect(decLink).toBeVisible({ timeout: 30000 });
+      await expect(decLink.or(page.locator('#work-result.work-result-error'))).toBeVisible({
+        timeout: 90000,
+      });
+      if (await page.locator('#work-result.work-result-error').isVisible()) {
+        throw new Error(
+          `Unexpected PDF unlock error: ${await page.locator('#work-result').textContent()}`
+        );
+      }
+      await expect(decLink).toBeVisible();
+      const decDlPromise = page.waitForEvent('download');
       await decLink.click();
       const decDl = await decDlPromise;
       await decDl.saveAs(unlockedPath);
@@ -126,7 +144,7 @@ test.describe('Phase 03 PDF Security E2E', () => {
       await page.locator('#file-picker').setInputFiles(unlockedPath);
       await page.locator('#process').click();
       await expect(page.locator('#work-result')).toContainText(/not password-protected/i, {
-        timeout: 30000,
+        timeout: 90000,
       });
     } finally {
       await rm(tempDir, { recursive: true, force: true });

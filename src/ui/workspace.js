@@ -25,16 +25,26 @@ const STAGE_LABELS = Object.freeze({
   decrypting: 'Decrypting and verifying authentication tag…',
   protecting: 'Encrypting PDF with AES-256 Revision 6…',
   unlocking: 'Decrypting PDF document…',
+  cleaning: 'Removing metadata losslessly…',
   verifying: 'Verifying output structure and encryption state…',
   packaging: 'Preparing local download…',
 });
 
-const ACTIVE_TOOL_IDS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock']);
+const ACTIVE_TOOL_IDS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
 
 function buildPdfOutputName(originalName, suffix) {
   const clean = sanitizeFilename(originalName || 'document.pdf');
   const stem = clean.toLowerCase().endsWith('.pdf') ? clean.slice(0, -4) : clean;
   return `${stem || 'document'}-${suffix}.pdf`;
+}
+
+function buildCleanedFilename(originalName, format) {
+  const clean = sanitizeFilename(originalName || 'file');
+  const extMap = { jpeg: '.jpg', png: '.png', webp: '.webp', pdf: '.pdf' };
+  const dot = clean.lastIndexOf('.');
+  const stem = dot > 0 ? clean.slice(0, dot) : clean;
+  const ext = dot > 0 ? clean.slice(dot) : (extMap[format] ?? '');
+  return `${stem || 'file'}-cleaned${ext}`;
 }
 
 /**
@@ -279,6 +289,18 @@ export function initWorkspaceView({ state, elements, announce }) {
       return;
     }
 
+    if (tool.id === 'metadata') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side lossless metadata inspection & removal (JPEG, PNG, WebP, PDF).',
+        }),
+        document.createTextNode(
+          ' Does not remove sensitive page content, attachment metadata, embedded-image metadata, or all hidden document information.'
+        )
+      );
+      return;
+    }
+
     noticeEl.append(
       createSafeElement('strong', { text: 'Security engine unavailable.' }),
       document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
@@ -340,9 +362,16 @@ export function initWorkspaceView({ state, elements, announce }) {
     const capability = getEngineCapability(tool);
     const isActiveTool = ACTIVE_TOOL_IDS.has(tool.id);
     const isPdfTool = tool.id === 'pdf-protect' || tool.id === 'pdf-unlock';
+    const isMetadataTool = tool.id === 'metadata';
 
     categoryEl.textContent = isActiveTool
-      ? `${tool.category.toUpperCase()} / ${isPdfTool ? 'CLIENT-SIDE QPDF WASM' : 'CLIENT-SIDE WEB CRYPTO'}`
+      ? `${tool.category.toUpperCase()} / ${
+          isMetadataTool
+            ? 'LOCAL METADATA ENGINE'
+            : isPdfTool
+              ? 'CLIENT-SIDE QPDF WASM'
+              : 'CLIENT-SIDE WEB CRYPTO'
+        }`
       : `${tool.category.toUpperCase()} / ENGINE UNAVAILABLE`;
     titleEl.textContent = tool.title;
     descEl.textContent = tool.description;
@@ -428,17 +457,33 @@ export function initWorkspaceView({ state, elements, announce }) {
         attrs: { 'aria-live': 'polite' },
       });
 
-      const handleFiles = (rawFiles) => {
+      const handleFiles = async (rawFiles) => {
         clearResultAndStage();
         const { validFiles, errors } = validateSelectedFiles(rawFiles, tool.fileLimits);
         state.setFiles(validFiles, errors);
         renderFileFeedback(fileListEl, errorListEl);
+
+        if (isMetadataTool) {
+          inspectedMetadata = null;
+          if (metadataPanelEl) {
+            metadataPanelEl.replaceChildren();
+            metadataPanelEl.hidden = true;
+          }
+        }
+
         updateActionAvailability();
 
         if (errors.length > 0 && validFiles.length === 0) {
           announce(errors[0]);
-        } else if (validFiles.length > 0) {
+          return;
+        }
+
+        if (validFiles.length > 0) {
           announce(`Selected ${validFiles.length} ${validFiles.length === 1 ? 'file' : 'files'}.`);
+        }
+
+        if (isMetadataTool && capability.available && validFiles.length === 1) {
+          await runMetadataInspection(validFiles[0]);
         }
       };
 
@@ -476,6 +521,137 @@ export function initWorkspaceView({ state, elements, announce }) {
     let ownerHintEl = null;
     let authCheckbox = null;
     let permissionBoxes = null;
+    let metadataPanelEl = null;
+    let inspectedMetadata = null;
+
+    if (isMetadataTool) {
+      metadataPanelEl = createSafeElement('section', {
+        className: 'metadata-panel',
+        attrs: { id: 'metadata-panel', 'aria-live': 'polite', hidden: '' },
+      });
+      formEl.appendChild(metadataPanelEl);
+    }
+
+    function renderMetadataPanel(meta) {
+      if (!metadataPanelEl) return;
+      metadataPanelEl.replaceChildren();
+
+      const dimOrPages =
+        meta.format === 'pdf'
+          ? `${meta.pageCount} ${meta.pageCount === 1 ? 'page' : 'pages'}`
+          : `${meta.width} × ${meta.height}`;
+      metadataPanelEl.appendChild(
+        createSafeElement('h3', {
+          text: `Detected Metadata (${String(meta.format).toUpperCase()} · ${dimOrPages})`,
+        })
+      );
+
+      if (Array.isArray(meta.detected) && meta.detected.length > 0) {
+        const list = createSafeElement('ul', { className: 'metadata-list' });
+        for (const item of meta.detected) {
+          list.appendChild(
+            createSafeElement('li', {
+              text: `[${item.category}] ${item.key}: ${item.value}`,
+            })
+          );
+        }
+        metadataPanelEl.appendChild(list);
+      } else {
+        metadataPanelEl.appendChild(
+          createSafeElement('p', {
+            className: 'metadata-disclosure',
+            text: 'No supported metadata fields detected.',
+          })
+        );
+      }
+
+      if (Array.isArray(meta.retained) && meta.retained.length > 0) {
+        metadataPanelEl.appendChild(
+          createSafeElement('p', {
+            className: 'metadata-disclosure',
+            text: `Retained: ${meta.retained.join('; ')}.`,
+          })
+        );
+      }
+      if (Array.isArray(meta.unsupported) && meta.unsupported.length > 0) {
+        metadataPanelEl.appendChild(
+          createSafeElement('p', {
+            className: 'metadata-disclosure',
+            text: `Unsupported: ${meta.unsupported.join('; ')}.`,
+          })
+        );
+      }
+      if (Array.isArray(meta.uninspected) && meta.uninspected.length > 0) {
+        metadataPanelEl.appendChild(
+          createSafeElement('p', {
+            className: 'metadata-disclosure',
+            text: `Not inspected/removed: ${meta.uninspected.join('; ')}.`,
+          })
+        );
+      }
+
+      if (meta.orientationRetained) {
+        metadataPanelEl.appendChild(
+          createSafeElement('p', {
+            className: 'metadata-disclosure',
+            text: `EXIF Orientation=${meta.orientationValue} detected. A minimal orientation-only EXIF tag (no camera, GPS, or dates) will be retained to preserve visual appearance without re-encoding pixels.`,
+          })
+        );
+      }
+
+      metadataPanelEl.hidden = false;
+    }
+
+    async function runMetadataInspection(fileEntry) {
+      const renderToken = workspaceRenderToken;
+      isProcessing = true;
+      updateActionAvailability();
+      if (cancelBtn) cancelBtn.hidden = false;
+      if (stageEl) {
+        stageEl.textContent = STAGE_LABELS.inspecting;
+        stageEl.hidden = false;
+      }
+
+      const handle = executeSecurityOperation(
+        { ...tool, id: 'metadata-inspect' },
+        {
+          file: fileEntry.fileRef,
+          onStage: (stage) => {
+            if (renderToken !== workspaceRenderToken) return;
+            if (stageEl) {
+              stageEl.textContent = STAGE_LABELS[stage] || 'Inspecting metadata…';
+              stageEl.hidden = false;
+            }
+          },
+        }
+      );
+      activeOperationHandle = handle;
+
+      try {
+        const res = await handle.promise;
+        if (renderToken !== workspaceRenderToken) return;
+        inspectedMetadata = res.metadata;
+        renderMetadataPanel(res.metadata);
+        announce(`Detected ${res.metadata?.detected?.length ?? 0} metadata entries.`);
+      } catch (error) {
+        if (renderToken !== workspaceRenderToken) return;
+        inspectedMetadata = null;
+        const msg =
+          error && typeof error.userMessage === 'string'
+            ? error.userMessage
+            : 'Metadata inspection failed.';
+        showErrorResult(msg);
+        announce(msg);
+      } finally {
+        if (renderToken === workspaceRenderToken) {
+          isProcessing = false;
+          activeOperationHandle = null;
+          if (cancelBtn) cancelBtn.hidden = true;
+          if (stageEl) stageEl.hidden = true;
+          updateActionAvailability();
+        }
+      }
+    }
 
     function updateActionAvailability() {
       if (!isActiveTool || !capability.available || isProcessing) {
@@ -486,6 +662,13 @@ export function initWorkspaceView({ state, elements, announce }) {
 
       const { selectedFiles } = state.getState();
       const hasFile = selectedFiles.length === 1 && Boolean(selectedFiles[0]?.fileRef);
+
+      if (isMetadataTool) {
+        const canRun = hasFile && Boolean(inspectedMetadata);
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -630,7 +813,7 @@ export function initWorkspaceView({ state, elements, announce }) {
       if (!fileEntry?.fileRef) {
         return;
       }
-      if (tool.id !== 'pdf-unlock' && pw.length === 0) {
+      if (tool.id !== 'pdf-unlock' && tool.id !== 'metadata' && pw.length === 0) {
         return;
       }
       if (
@@ -663,7 +846,8 @@ export function initWorkspaceView({ state, elements, announce }) {
           : null;
 
       const renderToken = workspaceRenderToken;
-      const handle = executeSecurityOperation(tool, {
+      const opTool = tool.id === 'metadata' ? { ...tool, id: 'metadata-remove' } : tool;
+      const handle = executeSecurityOperation(opTool, {
         file: fileEntry.fileRef,
         password: pw,
         ownerPassword: ownerPw,
@@ -720,6 +904,25 @@ export function initWorkspaceView({ state, elements, announce }) {
             buffer: result.buffer,
           });
           announce(`Unlocked PDF ready for download as ${outName}.`);
+        } else if (tool.id === 'metadata') {
+          const outName = buildCleanedFilename(fileEntry.displayName, result.metadata?.format);
+          const beforeSize = formatByteSize(fileEntry.size);
+          const afterSize = formatByteSize(result.buffer.byteLength);
+          const removedText =
+            Array.isArray(result.metadata?.removed) && result.metadata.removed.length > 0
+              ? result.metadata.removed.join(', ')
+              : 'None';
+          const retainedText =
+            Array.isArray(result.metadata?.retained) && result.metadata.retained.length > 0
+              ? result.metadata.retained.join(', ')
+              : 'Image/document data';
+          showDownloadResult({
+            title: 'Metadata removal complete',
+            detail: `Before: ${beforeSize} (${result.metadata?.beforeDetectedCount ?? 0} metadata entries) → After: ${afterSize} (${result.metadata?.afterDetectedCount ?? 0} remaining). Removed: ${removedText}. Retained: ${retainedText}.`,
+            filename: outName,
+            buffer: result.buffer,
+          });
+          announce(`Cleaned file ready for download as ${outName}.`);
         }
       } catch (error) {
         if (renderToken !== workspaceRenderToken) {

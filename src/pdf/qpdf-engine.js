@@ -146,7 +146,12 @@ export function generateSecureOwnerPassword() {
  * @param {string|null} [options.outputPath]
  * @returns {Promise<{ exitCode: number, stdout: string, stderr: string, outputBytes: Uint8Array|null }>}
  */
-export async function runQpdfCommand({ args, inputBytes = null, outputPath = null }) {
+export async function runQpdfCommand({
+  args,
+  inputBytes = null,
+  outputPath = null,
+  extraFiles = [],
+}) {
   const stdoutLines = [];
   const stderrLines = [];
 
@@ -168,10 +173,17 @@ export async function runQpdfCommand({ args, inputBytes = null, outputPath = nul
   }
 
   const inputPath = inputBytes ? '/in.pdf' : null;
+  const writtenExtraPaths = [];
 
   try {
     if (inputPath && inputBytes) {
       qpdf.FS.writeFile(inputPath, inputBytes);
+    }
+    for (const extra of extraFiles) {
+      if (extra?.path && extra?.data) {
+        qpdf.FS.writeFile(extra.path, extra.data);
+        writtenExtraPaths.push(extra.path);
+      }
     }
     let exitCode = 0;
     try {
@@ -212,7 +224,7 @@ export async function runQpdfCommand({ args, inputBytes = null, outputPath = nul
       'PDF processing failed or exceeded available WebAssembly memory.'
     );
   } finally {
-    for (const path of [inputPath, outputPath]) {
+    for (const path of [inputPath, outputPath, ...writtenExtraPaths]) {
       if (!path) continue;
       try {
         qpdf.FS.unlink(path);
@@ -246,7 +258,8 @@ function hasDigitalSignatures(pdfBytes, acroformJson) {
   if (
     /\/FT\s*\/Sig\b/.test(sample) ||
     /\/Type\s*\/Sig\b/.test(sample) ||
-    /\/ByteRange\s*\[/.test(sample)
+    /\/ByteRange\s*\[/.test(sample) ||
+    /\/SigFlags\s+[1-9]/.test(sample)
   ) {
     return true;
   }
@@ -349,9 +362,9 @@ export async function protectPdf(pdfBytes, options, onStage) {
   const encryptArgs = [
     '/in.pdf',
     '--encrypt',
-    options.userPassword,
-    ownerPassword,
-    '256',
+    `--user-password=${options.userPassword}`,
+    `--owner-password=${ownerPassword}`,
+    '--bits=256',
     printFlag,
     extractFlag,
     modifyFlag,

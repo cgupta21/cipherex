@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.3.0`
+Version: `0.4.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -39,13 +39,14 @@ Version: `0.3.0`
 - Deployed `v0.3.0` to `https://cipherex.pages.dev/` with verified commit parity and byte-for-byte asset/WASM (`application/wasm`) SHA-256 match.
 - Hardened `public/_headers` (`frame-ancestors 'none'`, `browsing-topics=()`), documented Cloudflare edge CORS/NEL headers, and verified `9/9` production Playwright smoke tests (`10.8s`, `0` retries).
 
-## Phase 03 — Integrity, Hashing & Password Generation (Planned)
+## Phase 04 — Metadata Removal (Owner-Verified: 134/134 Combined, `v0.4.0`)
 
-- **Hash Generator** & **Integrity Verification**: Streaming SHA-256 / SHA-512.
-- **Password Generator**: Unbiased rejection-sampling generator backed by `crypto.getRandomValues`.
-- **Metadata Removal**: Client-side EXIF/XMP/PDF metadata stripping.
+- Lossless, format-aware metadata inspection and removal for **JPEG/JPG** (including progressive/multi-scan JPEGs), **PNG**, **WebP**, and **PDF** (`25 MiB` limit) inside `src/workers/metadata.worker.js` with zero new runtime dependencies.
+- Minimal 26-byte orientation-only EXIF preservation (`Tag 0x0112`) for `Orientation=2..8` without pixel re-encoding; complete EXIF removal for `Orientation=1`.
+- Complete PDF `/Info` (including `ModDate`) and Catalog `/Metadata` XMP removal verified at raw-byte level, plus explicit QPDF `--user-password=` / `--owner-password=` / `--bits=256` flag fix for leading-hyphen passwords.
+- Owner-verified `134/134` local executions (`56/56` Vitest + `26/26` Chromium + `26/26` Firefox + `26/26` WebKit in `46.2s`, `0` failures/skips/retries).
+- Remaining 7 tools stay disabled.
 
-## Phase 04 — PDF Security, Archives, Signatures & Batch Pipelines (Planned)
+## Phase 05 — Hashing, Integrity & Password Generation (Planned)
 
-- **PDF Protection**, **PDF Unlocking**, and **Permanent Redaction**.
-- **Secure Archives**, **Digital Signatures**, and **Batch Processing**.
+- **Hash Generator**, **Integrity Verification**, **Password Generator**, **Permanent Redaction**, **Secure Archives**, **Digital Signatures**, and **Batch Processing**.

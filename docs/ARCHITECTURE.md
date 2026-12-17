@@ -37,10 +37,14 @@ CIPHEREX/
 │   │   ├── icons.js               # Safe SVG icon factory
 │   │   ├── landing.js             # Toolkit grid, category filters, search
 │   │   └── workspace.js           # Workspace sidebar, dropzone, encrypt/decrypt UI, reset
+│   ├── metadata/
+│   │   ├── image-metadata.js      # Lossless JPEG, PNG, and WebP metadata inspector & stripper
+│   │   └── pdf-metadata.js        # QPDF-backed PDF /Info and XMP metadata removal & verifier
 │   ├── pdf/
-│   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.2.0 wrapper & output verifier
+│   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.4.3 wrapper & output verifier
 │   ├── workers/
 │   │   ├── crypto.worker.js       # Dedicated Web Worker for .cipherex v1 operations
+│   │   ├── metadata.worker.js     # Dedicated Web Worker for image & PDF metadata removal
 │   │   └── pdf.worker.js          # Dedicated Web Worker for QPDF WASM PDF operations
 │   └── main.js                    # Application bootstrap
 ├── tests/

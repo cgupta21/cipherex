@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, TOOLS, filterTools, getToolById } from '../../src/core/registry.js';
 
-const ACTIVE_PHASE_03_IDS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock']);
+const ACTIVE_PHASE_04_IDS = new Set([
+  'encrypt',
+  'decrypt',
+  'pdf-protect',
+  'pdf-unlock',
+  'metadata',
+]);
 
 describe('Tool Registry', () => {
-  it('registers all 12 approved workspaces with 4 active in Phase 03 and 8 unavailable', () => {
+  it('registers all 12 approved workspaces with 5 active in Phase 04 and 7 unavailable', () => {
     expect(TOOLS).toHaveLength(12);
 
     const expectedIds = [
@@ -25,7 +31,7 @@ describe('Tool Registry', () => {
     expect(TOOLS.map((t) => t.id)).toEqual(expectedIds);
 
     for (const tool of TOOLS) {
-      if (ACTIVE_PHASE_03_IDS.has(tool.id)) {
+      if (ACTIVE_PHASE_04_IDS.has(tool.id)) {
         expect(tool.engineStatus).toBe('ready');
         expect(tool.workerReady).toBe(true);
       } else {
@@ -53,7 +59,12 @@ describe('Tool Registry', () => {
     expect(filterTools('Utilities', '')).toHaveLength(1);
 
     const pdfMatches = filterTools('All', 'pdf');
-    expect(pdfMatches.map((t) => t.id)).toEqual(['pdf-protect', 'pdf-unlock', 'redact']);
+    expect(pdfMatches.map((t) => t.id)).toEqual([
+      'pdf-protect',
+      'pdf-unlock',
+      'metadata',
+      'redact',
+    ]);
 
     expect(filterTools('Verify', 'password')).toHaveLength(0);
   });

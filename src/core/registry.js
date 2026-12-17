@@ -42,6 +42,15 @@ export const PDF_FILE_LIMITS = Object.freeze({
   acceptMimeTypes: ['application/pdf'],
 });
 
+export const METADATA_FILE_LIMITS = Object.freeze({
+  maxFiles: 1,
+  minFileSizeBytes: 1,
+  maxFileSizeBytes: 25 * 1024 * 1024, // 25 MiB Phase 04 limit for images and PDFs
+  maxTotalBytes: 25 * 1024 * 1024,
+  acceptExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
+  acceptMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+});
+
 export const MULTI_FILE_LIMITS = Object.freeze({
   maxFiles: 20,
   minFileSizeBytes: 1,
@@ -129,18 +138,18 @@ export const TOOLS = Object.freeze([
     title: 'Metadata Removal',
     category: 'Privacy',
     icon: 'scan',
-    description: 'Remove supported private metadata before sharing.',
+    description: 'Inspect and remove EXIF, GPS, XMP, IPTC, and PDF document metadata.',
     actionLabel: 'Remove metadata',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: DEFAULT_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: METADATA_FILE_LIMITS,
     fields: [
       {
-        id: 'profile',
-        label: 'Metadata profile',
+        id: 'supported-formats',
+        label: 'Supported formats',
         type: 'select',
-        options: ['All supported metadata', 'Location metadata'],
+        options: ['JPEG / JPG · PNG · WebP · PDF (25 MiB max)'],
       },
     ],
   },

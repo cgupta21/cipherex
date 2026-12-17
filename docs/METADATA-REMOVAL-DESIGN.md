@@ -1,0 +1,25 @@
+# CIPHEREX Metadata Removal Design (Phase 04)
+
+Version: `0.4.0` (Owner-Verified: 134/134 Passing)
+
+## Supported Formats & Limits
+
+- **Formats**: `JPEG/JPG`, `PNG`, `WebP`, and `PDF` (detected by binary magic signature, not filename extension).
+- **Input Limit**: `25 MiB` (`26,214,400` bytes) per file, single-file processing inside `src/workers/metadata.worker.js`.
+- **Image Bounds**: Maximum `32,768` px per dimension, `100,000,000` total pixels.
+- **Zero New Runtime Dependencies**: Image inspection and lossless stripping are implemented in pure ES2022 (`src/metadata/image-metadata.js`); PDF inspection and stripping reuse `@wasm-zoo/qpdf@0.1.2` (`QPDF 12.4.3`) lazy-loaded only for PDFs.
+
+## Format-Specific Processing & Preservation
+
+| Format   | Removed Metadata                                                                                                                                        | Preserved Data                                                                                                                                           | Rejections / Special Handling                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **JPEG** | `APP1` (EXIF, GPS, standard & extended XMP), `APP13` (IPTC/Photoshop), `APP3..APP12`, `APP15`, `COM` (comments)                                         | Compressed entropy-coded scan (`SOS`–`EOI`, including progressive multi-scan), `SOFn` frames, `APP0` (JFIF), `APP2` (`ICC_PROFILE`), `APP14`             | Non-1 EXIF `Orientation` (`2..8`) retains a minimal 26-byte orientation-only `APP1` EXIF block (Tag `0x0112` only) and discloses it; rejects trailing data after `EOI` and invalid orientation (`< 1` or `> 8`)                               |
+| **PNG**  | `eXIf`, `tEXt`, `zTXt`, `iTXt`, `tIME`                                                                                                                  | `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS` (transparency), `iCCP`, `sRGB`, `gAMA`, `cHRM`                                                                    | Non-1 EXIF `Orientation` (`2..8`) retains a minimal 26-byte orientation-only `eXIf` chunk (valid CRC-32); rejects CRC-32 mismatches, invalid chunk ordering, invalid orientation, and animated PNG (`acTL`/`fcTL`/`fdAT`)                     |
+| **WebP** | `EXIF`, `XMP `                                                                                                                                          | `VP8 `, `VP8L`, `ALPH`, `ICCP`; updates `VP8X` flags (`0x04` cleared; `0x08` kept only when minimal `EXIF` orientation `2..8` is retained) and RIFF size | Non-1 EXIF `Orientation` (`2..8`) retains a minimal 26-byte orientation-only `EXIF` chunk when `VP8X` is present; rejects missing `VP8X` for non-1 orientation, animated WebP (`ANIM`, `ANMF`, `VP8X` bit `0x02`), and RIFF length mismatches |
+| **PDF**  | Trailer `/Info` (`Title`, `Author`, `Subject`, `Keywords`, `Creator`, `Producer`, `CreationDate`, `ModDate`, custom keys) and Catalog `/Metadata` (XMP) | Pages, dimensions, rotation, bookmarks, annotations, links, AcroForm fields, attachments                                                                 | Rejects encrypted PDFs and digitally signed PDFs; independently verifies `/Info` & `/Metadata` removal via `qpdf --json` and `--check`                                                                                                        |
+
+## Known Limitations & Disclosures
+
+- **Not Redaction**: Removing PDF document properties does not remove sensitive page text/graphics, attachment metadata, embedded-image metadata, or all hidden object streams.
+- **Image Pixel Content**: Visual content (e.g., watermarks, burned-in text, or camera sensor noise) is preserved by lossless stripping.
+- **EXIF Orientation**: For `Orientation=1` (normal), EXIF is stripped completely. For `Orientation=2..8`, CIPHEREX preserves visual appearance without re-encoding or rotating pixels by writing a deterministic 26-byte minimal TIFF/EXIF block containing only `Orientation` (`Tag 0x0112`), stripping all GPS, camera make/model, software, and timestamps, and clearly disclosing the retained orientation tag in the workspace summary. Invalid orientation values (`< 1` or `> 8`) or unpreservable orientation structures (e.g., WebP without `VP8X`) are rejected cleanly.

@@ -13,12 +13,24 @@ export const ENGINE_STATUS = Object.freeze({
   READY: 'ready',
 });
 
-const SUPPORTED_WORKER_OPS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock']);
+const SUPPORTED_WORKER_OPS = new Set([
+  'encrypt',
+  'decrypt',
+  'pdf-protect',
+  'pdf-unlock',
+  'metadata-inspect',
+  'metadata-remove',
+]);
 const DEFAULT_TIMEOUT_MS = 90_000;
 
 function defaultWorkerFactory(toolId) {
   if (toolId === 'pdf-protect' || toolId === 'pdf-unlock') {
     return new Worker(new URL('../workers/pdf.worker.js', import.meta.url), {
+      type: 'module',
+    });
+  }
+  if (toolId === 'metadata-inspect' || toolId === 'metadata-remove') {
+    return new Worker(new URL('../workers/metadata.worker.js', import.meta.url), {
       type: 'module',
     });
   }
@@ -145,7 +157,8 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       };
     }
 
-    const requiresNonEmptyPassword = tool.id !== 'pdf-unlock';
+    const requiresNonEmptyPassword =
+      tool.id !== 'pdf-unlock' && tool.id !== 'metadata-inspect' && tool.id !== 'metadata-remove';
     if (
       !(file instanceof Blob) ||
       typeof password !== 'string' ||

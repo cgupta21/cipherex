@@ -26,6 +26,10 @@ Version: `0.1.0` (Phase 02)
 | PDF viewer permission reliance                  | UI explicitly states that PDF permission flags depend on viewer enforcement and are not DRM or a substitute for encryption.                                                            |
 | Signed PDF invalidation                         | Digitally signed PDFs are detected and rejected before rewriting so existing signatures are never silently invalidated.                                                                |
 | QPDF <= 12.4.2 parser & linearization CVEs      | Upgraded embedded QPDF WASM engine from `12.2.0` to patched upstream `12.4.3` (`@wasm-zoo/qpdf@0.1.2`), remediating GHSA-32m2-2vwh-qvhw, GHSA-248r-xqc3-9538, and GHSA-8gqx-h23j-2xx8. |
+| Malformed PNG/JPEG/WebP parser abuse            | Enforces magic-signature detection, chunk/segment length bounds, PNG CRC-32 checks, `32,768` px / `100M` px limits, and `25 MiB` input cap inside `metadata.worker.js`.                |
+| Unintended PDF ModDate or XMP retention         | `removePdfMetadata` clears `/Info` and Catalog `/Metadata` via QPDF `--update-from-json` and verifies absence via a post-removal `--json` pass.                                        |
+| Malformed PNG/JPEG/WebP parser abuse            | Enforces magic-signature detection, chunk/segment length bounds, PNG CRC-32 checks, `32,768` px / `100M` px limits, and `25 MiB` input cap inside `metadata.worker.js`.                |
+| Unintended PDF ModDate or XMP retention         | `removePdfMetadata` clears `/Info` and Catalog `/Metadata` via QPDF `--update-from-json` and verifies absence via a post-removal `--json` pass.                                        |
 
 ## Known Limitations & Residual Risks
 
