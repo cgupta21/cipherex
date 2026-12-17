@@ -18,6 +18,10 @@ CIPHEREX/
 │   └── logo.svg                   # Refined Triangular Cipher SVG
 ├── docs/                          # Architecture, format spec, crypto design, threat model, reports
 ├── src/
+│   ├── archive/
+│   │   └── zip-engine.js          # fflate-backed ZIP validator, creator, & bounded extractor
+│   ├── batch/
+│   │   └── batch-engine.js        # Batch queue validation, filename deduplication, & ZIP builder
 │   ├── core/
 │   │   ├── errors.js              # Safe error normalization and global handlers
 │   │   ├── registry.js            # 12 workspace definitions (encrypt & decrypt active)
@@ -33,6 +37,8 @@ CIPHEREX/
 │   │   └── main.css               # Architectural Blueprint theme, layout, animation, a11y
 │   ├── ui/
 │   │   ├── a11y.js                # Live-region announcer, menu Escape handling, focus helpers
+│   │   ├── archive-workspace.js   # Secure Archives Create/Open workspace UI
+│   │   ├── batch-workspace.js     # Batch Processing sequential queue & UI
 │   │   ├── branding.js            # Keystone Lock animation controller (~1.8s)
 │   │   ├── hash-workspace.js      # Hash Generator & Integrity Verification workspace controls
 │   │   ├── icons.js               # Safe SVG icon factory
@@ -49,6 +55,7 @@ CIPHEREX/
 │   ├── pdf/
 │   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.4.3 wrapper & output verifier
 │   ├── workers/
+│   │   ├── archive.worker.js      # Dedicated Web Worker for Secure Archives
 │   │   ├── crypto.worker.js       # Dedicated Web Worker for .cipherex v1 operations
 │   │   ├── hash.worker.js         # Dedicated Web Worker for Web Crypto hashing & integrity checks
 │   │   ├── metadata.worker.js     # Dedicated Web Worker for image & PDF metadata removal

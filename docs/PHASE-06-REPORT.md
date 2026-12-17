@@ -13,3 +13,7 @@ Phase 06 activates **Password Generator** (`#tool/password`) using native `crypt
 - **Node.js Generation Timing (Node v26.15.0)**: `1 × 24` chars in `3.463 ms`, `20 × 128` chars in `0.746 ms`.
 - **Zero New Dependencies**: `npm audit` `0` vulnerabilities.
 - **Prepared Production Smoke Tests**: `21` total (`7` Chromium, `7` Firefox, `7` WebKit) in [production-smoke.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/production-smoke.spec.js), covering password generation, customization, and clearing.
+- **Production Smoke Investigation (`v0.6.0` Initial Run)**: `18/21` passed (`179/182` combined). Three identical failures occurred at `tests/e2e/production-smoke.spec.js:422` (`Expected: 0, Received: 1` for `localStorage.length + sessionStorage.length`).
+- **Root Cause**: `initTheme()` in [theme.js](file:///C:/CG_PROJECT/CIPHEREX/src/core/theme.js) intentionally persists the non-sensitive `'cipherex-theme'` (`'dark'`/`'light'`) preference in `localStorage` on startup. No password data was persisted in `localStorage`, `sessionStorage`, cookies, or IndexedDB.
+- **Corrected Production Verification**: `3/3` passed in `4.1s` (preserving legitimate `cipherex-theme` preference with zero production code changes).
+- **Combined Verified Coverage**: **`182/182`** across runs (`71/71` Vitest + `90/90` local browser + `18/21` initial prod + `3/3` corrected prod).

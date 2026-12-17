@@ -69,7 +69,7 @@ describe('CIPHEREX Phase 01 App', () => {
     cleanupRouter();
   });
 
-  it('routes to all 12 workspaces with 8 active tools and 4 unavailable tools', () => {
+  it('routes to all 12 workspaces with 10 active tools and 2 unavailable tools', () => {
     const { cleanupRouter } = initApp();
     const activeIds = new Set([
       'encrypt',
@@ -80,6 +80,8 @@ describe('CIPHEREX Phase 01 App', () => {
       'hash',
       'integrity',
       'password',
+      'archive',
+      'batch',
     ]);
 
     for (const tool of TOOLS) {
@@ -100,7 +102,8 @@ describe('CIPHEREX Phase 01 App', () => {
           tool.id !== 'metadata' &&
           tool.id !== 'hash' &&
           tool.id !== 'integrity' &&
-          tool.id !== 'password'
+          tool.id !== 'password' &&
+          tool.id !== 'batch'
         ) {
           const pwInputs = document.querySelectorAll('#work-form input[type="password"]');
           expect(pwInputs.length).toBeGreaterThan(0);

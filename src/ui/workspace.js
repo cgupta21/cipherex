@@ -22,6 +22,8 @@ import {
 } from './hash-workspace.js';
 import { generatePasswords } from '../password/password-engine.js';
 import { createPasswordGeneratorControls } from './password-workspace.js';
+import { createArchiveWorkspaceControls } from './archive-workspace.js';
+import { createBatchWorkspaceControls } from './batch-workspace.js';
 
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
@@ -38,6 +40,8 @@ const STAGE_LABELS = Object.freeze({
   cleaning: 'Removing metadata losslessly…',
   hashing: 'Computing cryptographic digest…',
   'reading-second': 'Reading comparison file…',
+  'packaging-zip': 'Packaging validated ZIP archive…',
+  'extracting-zip': 'Validating and extracting ZIP entries…',
   verifying: 'Verifying output structure and integrity…',
   packaging: 'Preparing local download…',
 });
@@ -51,6 +55,8 @@ const ACTIVE_TOOL_IDS = new Set([
   'hash',
   'integrity',
   'password',
+  'archive',
+  'batch',
 ]);
 
 function buildPdfOutputName(originalName, suffix) {
@@ -91,6 +97,7 @@ export function initWorkspaceView({ state, elements, announce }) {
 
   let activeDownloadUrl = null;
   let activeOperationHandle = null;
+  let activeDisposeFn = null;
   let isProcessing = false;
   let workspaceRenderToken = 0;
 
@@ -358,6 +365,30 @@ export function initWorkspaceView({ state, elements, announce }) {
       return;
     }
 
+    if (tool.id === 'archive') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side Secure Archives (validated ZIP inside CIPHEREX v1 AES-256-GCM).',
+        }),
+        document.createTextNode(
+          ' Protected archives are .cipherex v1 containers (not standard AES-encrypted ZIPs). Max 20 flat files, 40 MiB raw data, no nested extraction or legacy ZipCrypto.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'batch') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side sequential Batch Processing (max 20 files, 100 MiB combined).',
+        }),
+        document.createTextNode(
+          ' Files are processed sequentially using local workers. Encryption uses fresh independent salts and IVs per file; QPDF WASM is only loaded for PDF metadata.'
+        )
+      );
+      return;
+    }
+
     noticeEl.append(
       createSafeElement('strong', { text: 'Security engine unavailable.' }),
       document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
@@ -537,6 +568,8 @@ export function initWorkspaceView({ state, elements, announce }) {
   function renderWorkspace(tool) {
     workspaceRenderToken += 1;
     cancelActiveOperation();
+    activeDisposeFn?.();
+    activeDisposeFn = null;
     activeOperationHandle = null;
     isProcessing = false;
     clearResultAndStage();
@@ -595,7 +628,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     let errorListEl = null;
     let dropZoneEl = null;
 
-    if (tool.requiresFile && tool.fileLimits) {
+    if (tool.requiresFile && tool.fileLimits && tool.id !== 'archive' && tool.id !== 'batch') {
       const isMultiple = tool.fileLimits.maxFiles > 1;
       const acceptAttr = Array.isArray(tool.fileLimits.acceptExtensions)
         ? [...tool.fileLimits.acceptExtensions, ...(tool.fileLimits.acceptMimeTypes ?? [])].join(
@@ -711,6 +744,8 @@ export function initWorkspaceView({ state, elements, announce }) {
     let hashControls = null;
     let integrityControls = null;
     let passwordControls = null;
+    let archiveControls = null;
+    let batchControls = null;
 
     if (isMetadataTool) {
       metadataPanelEl = createSafeElement('section', {
@@ -885,6 +920,20 @@ export function initWorkspaceView({ state, elements, announce }) {
         processBtn.setAttribute('aria-disabled', String(!canRun));
         return;
       }
+
+      if (tool.id === 'archive' && archiveControls) {
+        const canRun = archiveControls.isValid();
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
+
+      if (tool.id === 'batch' && batchControls) {
+        const canRun = batchControls.isValid();
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -962,6 +1011,54 @@ export function initWorkspaceView({ state, elements, announce }) {
         announce,
       });
       formEl.appendChild(passwordControls.wrap);
+    } else if (tool.id === 'archive' && capability.available) {
+      archiveControls = createArchiveWorkspaceControls({
+        createPasswordField: createActivePasswordField,
+        onModeChange: (nextMode) => {
+          processBtn.textContent = nextMode === 'create' ? 'Create archive' : 'Open archive';
+        },
+        onFilesChange: () => {},
+        onValidationChange: updateActionAvailability,
+        clearResult: clearResultAndStage,
+        announce,
+      });
+      activeDisposeFn = archiveControls.dispose;
+      formEl.append(
+        archiveControls.modeBar,
+        archiveControls.dropZone,
+        archiveControls.errorListEl,
+        archiveControls.fileListEl,
+        archiveControls.sizeSummaryEl,
+        archiveControls.fieldGrid
+      );
+    } else if (tool.id === 'batch' && capability.available) {
+      batchControls = createBatchWorkspaceControls({
+        createPasswordField: createActivePasswordField,
+        executeOp: executeSecurityOperation,
+        onValidationChange: updateActionAvailability,
+        clearResult: clearResultAndStage,
+        announce,
+      });
+      activeDisposeFn = batchControls.dispose;
+      const renderToken = workspaceRenderToken;
+      batchControls.retryBtn.addEventListener('click', () => {
+        batchControls.runQueue({
+          onlyRetry: true,
+          resultEl,
+          cancelBtn,
+          onDone: updateActionAvailability,
+          isStillActive: () => renderToken === workspaceRenderToken,
+        });
+      });
+      formEl.append(
+        batchControls.opWrap,
+        batchControls.settingsBox,
+        batchControls.dropZone,
+        batchControls.errorListEl,
+        batchControls.progressEl,
+        batchControls.queueListEl,
+        batchControls.batchActions
+      );
     } else {
       for (const field of tool.fields) {
         if (isActiveTool && capability.available && field.type === 'password') {
@@ -1086,6 +1183,87 @@ export function initWorkspaceView({ state, elements, announce }) {
           const msg = err?.userMessage || 'Password generation failed.';
           showErrorResult(msg);
           announce(msg);
+        }
+        return;
+      }
+
+      if (tool.id === 'batch' && batchControls) {
+        const renderToken = workspaceRenderToken;
+        await batchControls.runQueue({
+          onlyRetry: false,
+          resultEl,
+          cancelBtn,
+          onDone: updateActionAvailability,
+          isStillActive: () => renderToken === workspaceRenderToken,
+        });
+        return;
+      }
+
+      if (tool.id === 'archive' && archiveControls) {
+        const mode = archiveControls.getMode();
+        const pw = archiveControls.getPassword();
+        if (!archiveControls.isValid()) return;
+        clearResultAndStage();
+        isProcessing = true;
+        updateActionAvailability();
+        if (cancelBtn) cancelBtn.hidden = false;
+        if (stageEl) {
+          stageEl.textContent = STAGE_LABELS.reading;
+          stageEl.hidden = false;
+        }
+        const renderToken = workspaceRenderToken;
+        const opTool = {
+          ...tool,
+          id: mode === 'create' ? 'archive-create' : 'archive-open',
+        };
+        const handle = executeSecurityOperation(opTool, {
+          file: mode === 'open' ? archiveControls.getOpenFile()?.fileRef : null,
+          files:
+            mode === 'create'
+              ? archiveControls.getCreateEntries().map((e) => ({ name: e.name, file: e.fileRef }))
+              : null,
+          password: pw,
+          onStage: (stage) => {
+            if (renderToken !== workspaceRenderToken) return;
+            if (stageEl) {
+              stageEl.textContent = STAGE_LABELS[stage] || 'Processing locally…';
+              stageEl.hidden = false;
+            }
+          },
+        });
+        activeOperationHandle = handle;
+        try {
+          const result = await handle.promise;
+          if (renderToken !== workspaceRenderToken) return;
+          if (mode === 'create') {
+            showDownloadResult({
+              title: 'Secure archive created',
+              detail: `Encrypted ${result.metadata?.entryCount ?? 0} files (${formatByteSize(result.metadata?.totalRawBytes ?? 0)}) into archive.cipherex (${formatByteSize(result.buffer.byteLength)}).`,
+              filename: 'archive.cipherex',
+              buffer: result.buffer,
+            });
+            announce('Secure archive ready for download as archive.cipherex.');
+          } else {
+            archiveControls.renderExtractedEntries(resultEl, {
+              zipBuffer: result.buffer,
+              entries: result.metadata?.entries ?? [],
+            });
+            announce(`Extracted ${result.metadata?.entries?.length ?? 0} files from archive.`);
+          }
+        } catch (err) {
+          if (renderToken !== workspaceRenderToken) return;
+          const msg = err?.userMessage || 'Secure archive operation failed.';
+          showErrorResult(msg);
+          announce(msg);
+        } finally {
+          archiveControls.clearPasswords();
+          if (renderToken === workspaceRenderToken) {
+            isProcessing = false;
+            activeOperationHandle = null;
+            if (cancelBtn) cancelBtn.hidden = true;
+            if (stageEl) stageEl.hidden = true;
+            updateActionAvailability();
+          }
         }
         return;
       }
@@ -1309,6 +1487,10 @@ export function initWorkspaceView({ state, elements, announce }) {
 
     if (cancelBtn) {
       cancelBtn.onclick = () => {
+        if (batchControls?.isRunning()) {
+          batchControls.cancelBatch();
+          return;
+        }
         if (activeOperationHandle) {
           activeOperationHandle.cancel();
         }

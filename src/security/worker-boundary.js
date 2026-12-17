@@ -22,6 +22,8 @@ const SUPPORTED_WORKER_OPS = new Set([
   'metadata-remove',
   'hash',
   'integrity',
+  'archive-create',
+  'archive-open',
 ]);
 const DEFAULT_TIMEOUT_MS = 90_000;
 
@@ -38,6 +40,11 @@ function defaultWorkerFactory(toolId) {
   }
   if (toolId === 'hash' || toolId === 'integrity') {
     return new Worker(new URL('../workers/hash.worker.js', import.meta.url), {
+      type: 'module',
+    });
+  }
+  if (toolId === 'archive-create' || toolId === 'archive-open') {
+    return new Worker(new URL('../workers/archive.worker.js', import.meta.url), {
       type: 'module',
     });
   }
@@ -147,6 +154,7 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       algorithm = null,
       expectedChecksum = '',
       comparisonFile = null,
+      files = null,
       timeoutMs = DEFAULT_TIMEOUT_MS,
       onStage,
     } = {}
@@ -170,11 +178,17 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       };
     }
 
-    const requiresFile = !(tool.id === 'hash' && mode === 'text');
+    const requiresFile = !(tool.id === 'hash' && mode === 'text') && tool.id !== 'archive-create';
+    const requiresFilesArray = tool.id === 'archive-create';
     const requiresNonEmptyPassword =
-      tool.id === 'encrypt' || tool.id === 'decrypt' || tool.id === 'pdf-protect';
+      tool.id === 'encrypt' ||
+      tool.id === 'decrypt' ||
+      tool.id === 'pdf-protect' ||
+      tool.id === 'archive-create' ||
+      tool.id === 'archive-open';
     if (
       (requiresFile && !(file instanceof Blob)) ||
+      (requiresFilesArray && (!Array.isArray(files) || files.length === 0)) ||
       typeof password !== 'string' ||
       (requiresNonEmptyPassword && password.length === 0)
     ) {
@@ -272,6 +286,7 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
           algorithm,
           expectedChecksum,
           comparisonFile,
+          files,
         });
       } catch {
         cleanupWorker();

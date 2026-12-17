@@ -33,6 +33,24 @@ export const HASH_FILE_LIMITS = Object.freeze({
   acceptMimeTypes: null,
 });
 
+export const ARCHIVE_FILE_LIMITS = Object.freeze({
+  maxFiles: 20,
+  minFileSizeBytes: 0,
+  maxFileSizeBytes: 40 * 1024 * 1024,
+  maxTotalBytes: 40 * 1024 * 1024,
+  acceptExtensions: null,
+  acceptMimeTypes: null,
+});
+
+export const BATCH_FILE_LIMITS = Object.freeze({
+  maxFiles: 20,
+  minFileSizeBytes: 0,
+  maxFileSizeBytes: 50 * 1024 * 1024 + 16 * 1024 + 64,
+  maxTotalBytes: 100 * 1024 * 1024,
+  acceptExtensions: null,
+  acceptMimeTypes: null,
+});
+
 export const DECRYPT_FILE_LIMITS = Object.freeze({
   maxFiles: 1,
   minFileSizeBytes: 66, // Minimum v1 container size (44B header + 4B metaLen + 2B JSON + 16B tag)
@@ -234,12 +252,12 @@ export const TOOLS = Object.freeze([
     title: 'Secure Archives',
     category: 'Protect',
     icon: 'archive',
-    description: 'Bundle multiple files in a protected container.',
+    description: 'Bundle multiple files into an authenticated .cipherex v1 archive.',
     actionLabel: 'Create archive',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: MULTI_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: ARCHIVE_FILE_LIMITS,
     fields: [
       { id: 'archive-password', label: 'Archive password', type: 'password' },
       { id: 'confirm-password', label: 'Confirm password', type: 'password' },
@@ -296,18 +314,18 @@ export const TOOLS = Object.freeze([
     title: 'Batch Processing',
     category: 'Utilities',
     icon: 'layers',
-    description: 'Apply supported security operations to multiple files.',
-    actionLabel: 'Process batch',
+    description: 'Run encryption, decryption, metadata removal, or hashing sequentially.',
+    actionLabel: 'Start batch',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: MULTI_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: BATCH_FILE_LIMITS,
     fields: [
       {
         id: 'batch-operation',
         label: 'Operation',
         type: 'select',
-        options: ['Encryption', 'Hashing', 'Metadata removal'],
+        options: ['File Encryption', 'File Decryption', 'Metadata Removal', 'Hash Generation'],
       },
     ],
   },

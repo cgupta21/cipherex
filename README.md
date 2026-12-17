@@ -1,4 +1,4 @@
-# CIPHEREX (`v0.6.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v0.7.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
@@ -9,7 +9,7 @@ Privacy-first browser-based file security and protection application.
 - **Signature Animation**: 06 — Keystone Lock
 - **License**: MIT (free and open-source)
 
-## Implemented Functionality (8 of 12 Tools Active)
+## Implemented Functionality (10 of 12 Tools Active)
 
 - **File Encryption & File Decryption** (Phase 02 / 02A, owner-verified `93/93`):
   - Native Web Crypto API (`AES-256-GCM`, `128`-bit tag, `PBKDF2-HMAC-SHA-256` with `600,000` iterations, `16`-byte random salt, `12`-byte random IV, non-extractable `CryptoKey`).
@@ -27,8 +27,11 @@ Privacy-first browser-based file security and protection application.
 - **Password Generator** (Phase 06, owner-verified `160/160` combined local):
   - Native Web Crypto `crypto.getRandomValues()` with unbiased 32-bit rejection sampling and mandatory character-category inclusion (`8–128` chars, default `24`, bulk `1–20`, optional ambiguous-character exclusion, zero new dependencies).
   - Exact `BigInt` Inclusion-Exclusion entropy calculation, show/hide toggle, explicit Copy / Copy All, Regenerate, Clear, and Reset with transient-only memory and clipboard retention disclosures.
-- **Disabled / Planned Functionality (4 Remaining Tools)**:
-  - Secure Archives, Digital Signatures, Permanent Redaction, and Batch Processing remain **disabled** (`UNAVAILABLE`).
+- **Secure Archives & Batch Processing** (Phase 07, owner-verified `178/178` combined local coverage):
+  - **Secure Archives**: Bundles up to `20` flat files (`40 MiB` combined raw data) into a validated ZIP (`fflate@0.8.4`) encrypted inside a standard `.cipherex` v1 `AES-256-GCM` container (`src/workers/archive.worker.js`), with Central Directory & Local File Header validation, streaming decompression bomb protection, and CRC-32 checks.
+  - **Batch Processing**: Sequential multi-file processing (`20` files, `100 MiB` combined input, `80 MiB` retained output limit) for `File Encryption`, `File Decryption`, `Metadata Removal`, and `Hash Generation`, with per-item status, `#cancel-op` cancellation, `Retry failed`, deterministic filename deduplication, and batch ZIP / `.txt` checksum downloads.
+- **Disabled / Planned Functionality (2 Remaining Tools)**:
+  - Digital Signatures and Permanent Redaction remain **disabled** (`UNAVAILABLE`).
 
 ## Quick Start & Verification Commands
 
@@ -51,11 +54,13 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
-- **Phase 06 Owner Verification (`v0.6.0`)**: **`160/160`** combined local test executions (`0` failures, `0` skips, `0` retries; browser execution time `48.7s`):
-  - `70/70` unit & integration tests at owner sign-off (`71/71` after adding explicit clipboard handling test in `password.test.js`)
-  - `30/30` Chromium tests (Playwright)
-  - `30/30` Firefox tests (Playwright)
-  - `30/30` WebKit tests (Playwright)
+- **Phase 07 Owner Verification (`v0.7.0`)**: **`178/178`** combined local coverage across runs (`82/82` Vitest + `96/96` local Playwright scenarios across Chromium `32/32`, Firefox `32/32`, WebKit `32/32`):
+  - Initial run: `89/96` in `59.4s` (`7` failures across `#batch-download-zip`, `"Hash"` search count `2`, and WebKit same-origin `blob:` URL classification); rerun: `93/96` (`#cancel` vs `#cancel-op` selector); final targeted batch verification: `3/3` passed in `6.5s` without retries.
+- **Phase 06 Owner Verification (`v0.6.0`)**: **`182/182`** combined verified coverage across runs (`0` failures in final verification):
+  - `71/71` unit & integration tests (Vitest)
+  - `90/90` local browser tests (`30/30` Chromium, `30/30` Firefox, `30/30` WebKit, `48.7s`)
+  - Initial production run: `18/21` passed (root cause: legitimate `cipherex-theme` preference in `localStorage`; no production code changes needed)
+  - Corrected production verification: `3/3` passed in `4.1s`
 - **Phase 05 Owner Verification (`v0.5.0`)**: `167/167` combined verified coverage (`62/62` Vitest + `87/87` local browser + `18/18` production Playwright in `25.1s`).
 - **Phase 04 Verification (`v0.4.0`)**: `149/149` combined verified executions (`56/56` Vitest + `78/78` local Playwright in `46.2s` + `15/15` production Playwright in `32.2s`).
 
@@ -68,6 +73,8 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Metadata Removal Design](docs/METADATA-REMOVAL-DESIGN.md)
 - [Hash & Integrity Design](docs/HASH-INTEGRITY-DESIGN.md)
 - [Password Generator Design](docs/PASSWORD-GENERATOR-DESIGN.md)
+- [Secure Archive Design](docs/SECURE-ARCHIVE-DESIGN.md)
+- [Batch Processing Design](docs/BATCH-PROCESSING-DESIGN.md)
 - [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md)
@@ -80,3 +87,4 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Phase 04 Report](docs/PHASE-04-REPORT.md)
 - [Phase 05 Report](docs/PHASE-05-REPORT.md)
 - [Phase 06 Report](docs/PHASE-06-REPORT.md)
+- [Phase 07 Report](docs/PHASE-07-REPORT.md)

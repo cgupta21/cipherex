@@ -10,6 +10,12 @@
 - **Repository**: https://github.com/ttomohisa/wasm-zoo
 - **Usage in CIPHEREX**: Self-hosted WebAssembly module lazy-loaded inside `src/workers/pdf.worker.js` for client-side PDF Protection and PDF Unlocking.
 
+### `fflate` (`0.8.4`)
+
+- **License**: MIT (https://github.com/101arrowz/fflate)
+- **Transitive Dependencies**: None (`0`)
+- **Usage in CIPHEREX**: Self-hosted ES module (`src/archive/zip-engine.js`) for bounded ZIP archive creation and streaming extraction inside `src/workers/archive.worker.js` and `src/batch/batch-engine.js`.
+
 ## Development & Testing Dependencies
 
 - `vite` (MIT)

@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.6.0`
+Version: `0.7.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -54,9 +54,16 @@ Version: `0.6.0`
 - Owner-verified `167/167` combined coverage (`62/62` Vitest + `87/87` local browser coverage across initial `84/87` in `51.1s` and targeted `3/3` in `8.7s` + `18/18` production Playwright on `https://cipherex.pages.dev/` in `25.1s` with `0` failures/retries).
 - Remaining 5 tools stay disabled (`Password Generator`, `Secure Archives`, `Digital Signatures`, `Permanent Redaction`, `Batch Processing`).
 
-## Phase 06 — Password Generator (Owner-Verified: 160/160 Combined Local, `v0.6.0`)
+## Phase 06 — Password Generator (Owner-Verified: 182/182 Combined, `v0.6.0`)
 
 - Unbiased CSPRNG password generator (`src/password/password-engine.js`) using `crypto.getRandomValues()`, 32-bit rejection sampling, mandatory category inclusion via uniform candidate rejection, and exact `BigInt` Inclusion-Exclusion entropy.
 - Supports lengths `8–128` (default `24`), bulk generation `1–20`, category toggles, ambiguous-character exclusion, show/hide, explicit Copy/Copy All, Regenerate, Clear, and Reset with transient-only state and zero new dependencies.
-- Owner-verified `160/160` combined local executions (`70/70` Vitest at sign-off + `30/30` Chromium + `30/30` Firefox + `30/30` WebKit in `48.7s`; `0` failures/skips/retries; plus `1` post-sign-off clipboard unit test bringing Vitest to `71/71`).
+- Owner-verified `182/182` combined coverage (`71/71` Vitest + `90/90` local Playwright in `48.7s` + `18/21` initial prod run where `cipherex-theme` caused `3` test-only failures + `3/3` corrected prod rerun in `4.1s`; no production code changes needed).
 - Remaining 4 tools stay disabled (`Secure Archives`, `Digital Signatures`, `Permanent Redaction`, `Batch Processing`).
+
+## Phase 07 — Secure Archives & Batch Processing (Owner-Verified: 178/178 Combined Local, `v0.7.0`)
+
+- **Secure Archives** (`src/archive/zip-engine.js`, `src/workers/archive.worker.js`): Validated flat ZIP (`fflate@0.8.4`, max `20` files, `40 MiB` raw) wrapped in `.cipherex` v1 `AES-256-GCM`, with traversal/symlink/ZIP64/encrypted-ZIP/CRC/header-overlap/decompression-bomb rejection.
+- **Batch Processing** (`src/batch/batch-engine.js`, `src/ui/batch-workspace.js`): Sequential queue (`max 20 files`, `100 MiB` aggregate input, `80 MiB` retained outputs) for encryption, decryption, metadata removal, and hashing with partial-failure reporting, cancellation, retry, and batch ZIP/report downloads.
+- Owner-verified `178/178` combined local coverage across runs (`82/82` Vitest + `89/96` initial browser run in `59.4s` + `93/96` post-ZIP/search/blob fix rerun + `3/3` targeted batch cancellation rerun in `6.5s` without retries).
+- Remaining 2 tools stay disabled (`Digital Signatures`, `Permanent Redaction`).

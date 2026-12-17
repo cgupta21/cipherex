@@ -1287,3 +1287,21 @@ footer {
   font-size: 14px;
   letter-spacing: 0.3px;
 }
+
+.archive-file-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.queue-remove-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.batch-settings {
+  margin-bottom: 14px;
+}

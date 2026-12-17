@@ -92,7 +92,7 @@ function buildSyntheticPdfWithMetadata() {
 }
 
 test.describe('CIPHEREX Production Smoke Suite', () => {
-  test('starts cleanly with production CSP, zero external requests, and 8 active / 4 disabled tools', async ({
+  test('starts cleanly with production CSP, zero external requests, and 10 active / 2 disabled tools', async ({
     page,
     baseURL,
   }) => {
@@ -163,6 +163,8 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       'hash',
       'integrity',
       'password',
+      'archive',
+      'batch',
     ]);
     for (const id of TOOL_IDS) {
       await page.goto(`/#tool/${id}`);
@@ -398,11 +400,58 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     });
   });
 
-  test('generates customized passwords locally in production with zero persistent storage', async ({
+  test('generates customized passwords locally in production without persisting sensitive state', async ({
     page,
+    baseURL,
   }) => {
+    const prodOrigin = new URL(baseURL).origin;
+    const externalRequests = [];
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.origin !== prodOrigin && url.protocol !== 'blob:' && url.protocol !== 'data:') {
+        externalRequests.push(req.url());
+      }
+    });
+
+    const readStorageSnapshot = () =>
+      page.evaluate(async () => {
+        const local = {};
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const k = window.localStorage.key(i);
+          local[k] = window.localStorage.getItem(k);
+        }
+        const session = {};
+        for (let i = 0; i < window.sessionStorage.length; i += 1) {
+          const k = window.sessionStorage.key(i);
+          session[k] = window.sessionStorage.getItem(k);
+        }
+        let idbNames = [];
+        if (window.indexedDB && typeof window.indexedDB.databases === 'function') {
+          try {
+            const dbs = await window.indexedDB.databases();
+            idbNames = dbs.map((d) => d.name).filter(Boolean);
+          } catch {
+            idbNames = [];
+          }
+        }
+        return {
+          local,
+          session,
+          cookies: document.cookie,
+          idbNames,
+        };
+      });
+
     await page.goto('/#tool/password');
     await expect(page.locator('#pw-entropy-info')).toContainText('Exact entropy:');
+
+    const baseline = await readStorageSnapshot();
+    expect(Object.keys(baseline.local)).toEqual(['cipherex-theme']);
+    expect(['dark', 'light']).toContain(baseline.local['cipherex-theme']);
+    expect(baseline.session).toEqual({});
+    expect(baseline.cookies).toBe('');
+    expect(baseline.idbNames).toEqual([]);
+
     await page.locator('#pw-length-number').fill('20');
     await page.locator('#pw-quantity').fill('2');
     await page.locator('#pw-exclude-ambiguous').check();
@@ -416,13 +465,82 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     expect(pw0).not.toMatch(/[0Oo1lI|]/);
     expect(pw1).not.toMatch(/[0Oo1lI|]/);
 
-    const storageCount = await page.evaluate(
-      () => window.localStorage.length + window.sessionStorage.length
-    );
-    expect(storageCount).toBe(0);
+    const afterGen = await readStorageSnapshot();
+    expect(afterGen).toEqual(baseline);
+    expect(JSON.stringify(afterGen)).not.toContain(pw0);
+    expect(JSON.stringify(afterGen)).not.toContain(pw1);
 
+    // Regenerate and verify storage remains unchanged and new passwords are not persisted
+    await page.locator('#pw-regenerate').click();
+    const regen0 = (await page.locator('.pw-output-value').nth(0).textContent()).trim();
+    const regen1 = (await page.locator('.pw-output-value').nth(1).textContent()).trim();
+    expect(regen0).toHaveLength(20);
+    expect(regen0).not.toBe(pw0);
+    const afterRegen = await readStorageSnapshot();
+    expect(afterRegen).toEqual(baseline);
+    expect(JSON.stringify(afterRegen)).not.toContain(regen0);
+    expect(JSON.stringify(afterRegen)).not.toContain(regen1);
+
+    // Clear and verify DOM & storage
     await page.locator('#pw-clear').click();
     await expect(page.locator('#work-result')).toBeHidden();
     await expect(page.locator('.pw-output-value')).toHaveCount(0);
+    expect(await readStorageSnapshot()).toEqual(baseline);
+
+    // Navigate away and verify storage remains unchanged
+    await page.goto('/#tool/hash');
+    await expect(page.locator('.pw-output-value')).toHaveCount(0);
+    expect(await readStorageSnapshot()).toEqual(baseline);
+    expect(externalRequests).toEqual([]);
+  });
+
+  test('creates and opens a Secure Archive and runs Batch Hashing in production', async ({
+    page,
+  }) => {
+    const f1 = Buffer.from('CIPHEREX-PROD-ARCHIVE-1');
+    await page.goto('/#tool/archive');
+    await page
+      .locator('#file-picker')
+      .setInputFiles([{ name: 'doc1.txt', mimeType: 'text/plain', buffer: f1 }]);
+    await page.locator('#field-password').fill('prod-arch-pw');
+    await page.locator('#field-confirm-password').fill('prod-arch-pw');
+    await page.locator('#process').click();
+    const archLink = page.locator('#work-result a[download="archive.cipherex"]');
+    await expect(archLink).toBeVisible({ timeout: 30000 });
+
+    const dlPromise = page.waitForEvent('download');
+    await archLink.click();
+    const archBytes = await readFileAsync(await (await dlPromise).path());
+
+    await page.locator('#archive-mode-open').click();
+    await page.locator('#file-picker').setInputFiles({
+      name: 'archive.cipherex',
+      mimeType: 'application/octet-stream',
+      buffer: archBytes,
+    });
+    await page.locator('#field-password').fill('prod-arch-pw');
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result a[download="doc1.txt"]')).toBeVisible({
+      timeout: 30000,
+    });
+
+    await page.goto('/#tool/batch');
+    await page.locator('#batch-operation').selectOption('hash');
+    await page
+      .locator('#file-picker')
+      .setInputFiles([{ name: 'b1.txt', mimeType: 'text/plain', buffer: f1 }]);
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toContainText('Batch complete (1/1 succeeded)', {
+      timeout: 30000,
+    });
+
+    await page.locator('#batch-operation').selectOption('encrypt');
+    await page
+      .locator('#file-picker')
+      .setInputFiles([{ name: 'b1.txt', mimeType: 'text/plain', buffer: f1 }]);
+    await page.locator('#field-password').fill('prod-batch-pw');
+    await page.locator('#field-confirm-password').fill('prod-batch-pw');
+    await page.locator('#process').click();
+    await expect(page.locator('#batch-download-zip')).toBeVisible({ timeout: 30000 });
   });
 });

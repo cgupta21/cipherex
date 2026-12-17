@@ -54,7 +54,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 8 active tools and 4 unavailable tools', async ({
+  test('navigates all 12 workspaces with 10 active tools and 2 unavailable tools', async ({
     page,
   }) => {
     const activeIds = new Set([
@@ -66,6 +66,8 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
       'hash',
       'integrity',
       'password',
+      'archive',
+      'batch',
     ]);
     await page.goto('/');
 
@@ -101,6 +103,14 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
           await expect(page.locator('#pw-quantity')).toBeEnabled();
           await expect(page.locator('#pw-cat-uppercase')).toBeChecked();
           await expect(page.locator('#pw-entropy-info')).toContainText('Exact entropy:');
+        } else if (id === 'archive') {
+          await expect(page.locator('#archive-mode-create')).toBeEnabled();
+          await expect(page.locator('#archive-mode-open')).toBeEnabled();
+          await expect(page.locator('#field-password')).toBeEnabled();
+        } else if (id === 'batch') {
+          await expect(page.locator('#batch-operation')).toBeEnabled();
+          await expect(page.locator('#file-picker')).toBeEnabled();
+          await expect(page.locator('#batch-progress')).toContainText('Queue: 0 files');
         }
       } else {
         await expect(page.locator('#work-status')).toHaveText('UNAVAILABLE');
@@ -210,8 +220,11 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     await expect(page.locator('#tool-grid .tool-card')).toHaveCount(3);
 
     await page.getByRole('button', { name: 'All' }).click();
+    // Searching 'Hash' legitimately matches Hash Generator and Batch Processing (which supports hashing)
     await page.getByLabel('Find a security tool').fill('Hash');
-    await expect(page.locator('#tool-grid .tool-card')).toHaveCount(1);
+    await expect(page.locator('#tool-grid .tool-card')).toHaveCount(2);
+    await expect(page.locator('#tool-grid .tool-card[href="#tool/hash"]')).toBeVisible();
+    await expect(page.locator('#tool-grid .tool-card[href="#tool/batch"]')).toBeVisible();
 
     await page.locator('#theme').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
