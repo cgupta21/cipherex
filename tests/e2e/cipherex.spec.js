@@ -54,10 +54,18 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 5 active tools and 7 unavailable tools', async ({
+  test('navigates all 12 workspaces with 7 active tools and 5 unavailable tools', async ({
     page,
   }) => {
-    const activeIds = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
+    const activeIds = new Set([
+      'encrypt',
+      'decrypt',
+      'pdf-protect',
+      'pdf-unlock',
+      'metadata',
+      'hash',
+      'integrity',
+    ]);
     await page.goto('/');
 
     for (const id of TOOL_IDS) {
@@ -68,8 +76,20 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
 
       if (activeIds.has(id)) {
         await expect(page.locator('#work-status')).toHaveText('ACTIVE');
-        if (id !== 'metadata') {
+        if (id === 'encrypt' || id === 'decrypt' || id === 'pdf-protect' || id === 'pdf-unlock') {
           await expect(page.locator('#field-password')).toBeEnabled();
+        } else if (id === 'metadata') {
+          await expect(page.locator('#file-picker')).toBeEnabled();
+          await expect(page.locator('#metadata-panel')).toBeHidden();
+        } else if (id === 'hash') {
+          await expect(page.locator('#hash-mode-file')).toBeEnabled();
+          await expect(page.locator('#hash-mode-text')).toBeEnabled();
+          await expect(page.locator('#hash-alg-SHA-256')).toBeChecked();
+        } else if (id === 'integrity') {
+          await expect(page.locator('#integrity-mode-checksum')).toBeEnabled();
+          await expect(page.locator('#integrity-mode-compare')).toBeEnabled();
+          await expect(page.locator('#field-hash-algorithm')).toBeEnabled();
+          await expect(page.locator('#field-expected-checksum')).toBeEnabled();
         }
       } else {
         await expect(page.locator('#work-status')).toHaveText('UNAVAILABLE');

@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.4.0`
+Version: `0.5.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -39,14 +39,17 @@ Version: `0.4.0`
 - Deployed `v0.3.0` to `https://cipherex.pages.dev/` with verified commit parity and byte-for-byte asset/WASM (`application/wasm`) SHA-256 match.
 - Hardened `public/_headers` (`frame-ancestors 'none'`, `browsing-topics=()`), documented Cloudflare edge CORS/NEL headers, and verified `9/9` production Playwright smoke tests (`10.8s`, `0` retries).
 
-## Phase 04 — Metadata Removal (Owner-Verified: 134/134 Combined, `v0.4.0`)
+## Phase 04 — Metadata Removal (Owner-Verified: 149/149 Combined, `v0.4.0`)
 
 - Lossless, format-aware metadata inspection and removal for **JPEG/JPG** (including progressive/multi-scan JPEGs), **PNG**, **WebP**, and **PDF** (`25 MiB` limit) inside `src/workers/metadata.worker.js` with zero new runtime dependencies.
 - Minimal 26-byte orientation-only EXIF preservation (`Tag 0x0112`) for `Orientation=2..8` without pixel re-encoding; complete EXIF removal for `Orientation=1`.
 - Complete PDF `/Info` (including `ModDate`) and Catalog `/Metadata` XMP removal verified at raw-byte level, plus explicit QPDF `--user-password=` / `--owner-password=` / `--bits=256` flag fix for leading-hyphen passwords.
-- Owner-verified `134/134` local executions (`56/56` Vitest + `26/26` Chromium + `26/26` Firefox + `26/26` WebKit in `46.2s`, `0` failures/skips/retries).
+- Owner-verified `149/149` combined executions (`56/56` Vitest + `78/78` local Playwright in `46.2s` + `15/15` production Playwright on `https://cipherex.pages.dev/` in `32.2s`; `0` failures/skips/retries).
 - Remaining 7 tools stay disabled.
 
-## Phase 05 — Hashing, Integrity & Password Generation (Planned)
+## Phase 05 — Hash Generator & Integrity Verification (Owner-Verified: 149/149 Local Coverage, `v0.5.0`)
 
-- **Hash Generator**, **Integrity Verification**, **Password Generator**, **Permanent Redaction**, **Secure Archives**, **Digital Signatures**, and **Batch Processing**.
+- Native Web Crypto `crypto.subtle.digest()` (`SHA-256`, `SHA-384`, `SHA-512`) inside `src/workers/hash.worker.js` (`50 MiB` file limit, `5 MiB` exact UTF-8 text limit, zero new dependencies).
+- Hash Generator (File & UTF-8 Text modes, multi-algorithm selection, copy & `.txt` report download) and Integrity Verification (Mode A expected checksum + Mode B sequential two-file comparison).
+- Owner-verified `149/149` combined local coverage (`62/62` Vitest + `84/87` initial browser run in `51.1s` + `3/3` targeted navigation fix rerun in `8.7s`; `9/9` Phase 05 browser tests passed).
+- Remaining 5 tools stay disabled (`Password Generator`, `Secure Archives`, `Digital Signatures`, `Permanent Redaction`, `Batch Processing`).

@@ -12,6 +12,14 @@ import {
   getEngineCapability,
 } from '../security/worker-boundary.js';
 import { createToolIcon } from './icons.js';
+import {
+  buildTextReportFilename,
+  createCopyButton,
+  createHashGeneratorControls,
+  createIntegrityControls,
+  formatChecksumsText,
+  formatIntegrityReportText,
+} from './hash-workspace.js';
 
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
@@ -26,11 +34,21 @@ const STAGE_LABELS = Object.freeze({
   protecting: 'Encrypting PDF with AES-256 Revision 6…',
   unlocking: 'Decrypting PDF document…',
   cleaning: 'Removing metadata losslessly…',
-  verifying: 'Verifying output structure and encryption state…',
+  hashing: 'Computing cryptographic digest…',
+  'reading-second': 'Reading comparison file…',
+  verifying: 'Verifying output structure and integrity…',
   packaging: 'Preparing local download…',
 });
 
-const ACTIVE_TOOL_IDS = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
+const ACTIVE_TOOL_IDS = new Set([
+  'encrypt',
+  'decrypt',
+  'pdf-protect',
+  'pdf-unlock',
+  'metadata',
+  'hash',
+  'integrity',
+]);
 
 function buildPdfOutputName(originalName, suffix) {
   const clean = sanitizeFilename(originalName || 'document.pdf');
@@ -301,6 +319,30 @@ export function initWorkspaceView({ state, elements, announce }) {
       return;
     }
 
+    if (tool.id === 'hash') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'One-way cryptographic fingerprints via native Web Crypto (SHA-256, SHA-384, SHA-512).',
+        }),
+        document.createTextNode(
+          ' Hashing is not encryption, provides no confidentiality, and general-purpose SHA digests are not suitable for password storage.'
+        )
+      );
+      return;
+    }
+
+    if (tool.id === 'integrity') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side content integrity verification.',
+        }),
+        document.createTextNode(
+          ' Matching checksums provide extremely strong evidence of matching content, not absolute proof of identical bytes, authorship, ownership, or malware safety. A checksum from an untrusted source does not prove authenticity; digital signature verification is a future feature.'
+        )
+      );
+      return;
+    }
+
     noticeEl.append(
       createSafeElement('strong', { text: 'Security engine unavailable.' }),
       document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
@@ -348,6 +390,132 @@ export function initWorkspaceView({ state, elements, announce }) {
       createSafeElement('p', { text: detail }),
       downloadLink
     );
+    resultEl.hidden = false;
+  }
+
+  function showHashResult({ sourceLabel, byteLength, digests, downloadName }) {
+    if (!resultEl) return;
+    revokeActiveDownloadUrl();
+    const reportText = formatChecksumsText({ sourceLabel, byteLength, digests });
+    const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+    activeDownloadUrl = URL.createObjectURL(blob);
+
+    resultEl.replaceChildren();
+    resultEl.className = 'work-result work-result-success';
+    resultEl.setAttribute('role', 'status');
+    resultEl.append(
+      createSafeElement('strong', { text: 'Cryptographic digest generated' }),
+      createSafeElement('p', {
+        text: `${sourceLabel} · ${byteLength} bytes (${formatByteSize(byteLength)})`,
+      })
+    );
+
+    const list = createSafeElement('ul', { className: 'digest-list' });
+    for (const d of digests) {
+      const row = createSafeElement('li', { className: 'digest-row' });
+      row.append(
+        createSafeElement('span', { className: 'digest-alg', text: d.algorithm }),
+        createSafeElement('code', { className: 'digest-hex', text: d.hex }),
+        createCopyButton(`Copy ${d.algorithm}`, d.hex, announce)
+      );
+      list.appendChild(row);
+    }
+    resultEl.appendChild(list);
+
+    const actions = createSafeElement('div', { className: 'result-actions' });
+    actions.append(
+      createSafeElement('a', {
+        className: 'primary',
+        text: `Download ${downloadName}`,
+        attrs: { href: activeDownloadUrl, download: downloadName },
+      })
+    );
+    resultEl.appendChild(actions);
+    resultEl.hidden = false;
+  }
+
+  function showIntegrityResult(params) {
+    if (!resultEl) return;
+    revokeActiveDownloadUrl();
+    const reportText = formatIntegrityReportText(params);
+    const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+    activeDownloadUrl = URL.createObjectURL(blob);
+    const downloadName = buildTextReportFilename(
+      params.mode === 'compare' ? params.fileAName : params.fileName,
+      'integrity-report'
+    );
+
+    resultEl.replaceChildren();
+    resultEl.className = `work-result ${params.match ? 'work-result-success' : 'work-result-error'}`;
+    resultEl.setAttribute('role', 'status');
+    resultEl.dataset.verdict = params.match ? 'match' : 'mismatch';
+
+    const verdictText = params.match ? 'MATCH' : 'MISMATCH';
+    resultEl.append(
+      createSafeElement('strong', {
+        className: 'verdict-heading',
+        text: `${verdictText} — ${params.algorithm}`,
+      })
+    );
+
+    const list = createSafeElement('ul', { className: 'digest-list' });
+    if (params.mode === 'compare') {
+      resultEl.append(
+        createSafeElement('p', {
+          text: params.match
+            ? 'Both files produced matching cryptographic digests (extremely strong evidence of matching content).'
+            : 'File contents differ: cryptographic digests do not match.',
+        })
+      );
+      const rowA = createSafeElement('li', { className: 'digest-row' });
+      rowA.append(
+        createSafeElement('span', {
+          className: 'digest-alg',
+          text: `Original (${params.fileAName} · ${formatByteSize(params.sizeA)})`,
+        }),
+        createSafeElement('code', { className: 'digest-hex', text: params.hashA })
+      );
+      const rowB = createSafeElement('li', { className: 'digest-row' });
+      rowB.append(
+        createSafeElement('span', {
+          className: 'digest-alg',
+          text: `Comparison (${params.fileBName} · ${formatByteSize(params.sizeB)})`,
+        }),
+        createSafeElement('code', { className: 'digest-hex', text: params.hashB })
+      );
+      list.append(rowA, rowB);
+    } else {
+      resultEl.append(
+        createSafeElement('p', {
+          text: params.match
+            ? `${params.fileName} (${formatByteSize(params.byteLength)}) matches the expected ${params.algorithm} checksum.`
+            : `${params.fileName} (${formatByteSize(params.byteLength)}) does NOT match the expected ${params.algorithm} checksum.`,
+        })
+      );
+      const rowExp = createSafeElement('li', { className: 'digest-row' });
+      rowExp.append(
+        createSafeElement('span', { className: 'digest-alg', text: 'Expected' }),
+        createSafeElement('code', { className: 'digest-hex', text: params.expected })
+      );
+      const rowAct = createSafeElement('li', { className: 'digest-row' });
+      rowAct.append(
+        createSafeElement('span', { className: 'digest-alg', text: 'Actual' }),
+        createSafeElement('code', { className: 'digest-hex', text: params.actual })
+      );
+      list.append(rowExp, rowAct);
+    }
+    resultEl.appendChild(list);
+
+    const actions = createSafeElement('div', { className: 'result-actions' });
+    actions.append(
+      createCopyButton('Copy result', reportText, announce),
+      createSafeElement('a', {
+        className: 'primary',
+        text: `Download ${downloadName}`,
+        attrs: { href: activeDownloadUrl, download: downloadName },
+      })
+    );
+    resultEl.appendChild(actions);
     resultEl.hidden = false;
   }
 
@@ -410,6 +578,7 @@ export function initWorkspaceView({ state, elements, announce }) {
 
     let fileListEl = null;
     let errorListEl = null;
+    let dropZoneEl = null;
 
     if (tool.requiresFile && tool.fileLimits) {
       const isMultiple = tool.fileLimits.maxFiles > 1;
@@ -423,6 +592,7 @@ export function initWorkspaceView({ state, elements, announce }) {
         className: 'drop',
         attrs: { for: 'file-picker' },
       });
+      dropZoneEl = dropZone;
 
       const fileInput = createSafeElement('input', {
         attrs: {
@@ -523,6 +693,8 @@ export function initWorkspaceView({ state, elements, announce }) {
     let permissionBoxes = null;
     let metadataPanelEl = null;
     let inspectedMetadata = null;
+    let hashControls = null;
+    let integrityControls = null;
 
     if (isMetadataTool) {
       metadataPanelEl = createSafeElement('section', {
@@ -669,6 +841,27 @@ export function initWorkspaceView({ state, elements, announce }) {
         processBtn.setAttribute('aria-disabled', String(!canRun));
         return;
       }
+
+      if (tool.id === 'hash' && hashControls) {
+        const hasAlgs = hashControls.getSelectedAlgorithms().length > 0;
+        const inputOk =
+          hashControls.getMode() === 'text' ? hashControls.isTextWithinLimit() : hasFile;
+        const canRun = hasAlgs && inputOk;
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
+
+      if (tool.id === 'integrity' && integrityControls) {
+        const modeOk =
+          integrityControls.getMode() === 'compare'
+            ? Boolean(integrityControls.getComparisonFile()?.fileRef)
+            : integrityControls.isChecksumValid();
+        const canRun = hasFile && modeOk;
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -695,86 +888,114 @@ export function initWorkspaceView({ state, elements, announce }) {
       processBtn.setAttribute('aria-disabled', String(!canRun));
     }
 
-    for (const field of tool.fields) {
-      if (isActiveTool && capability.available && field.type === 'password') {
-        const isCreation = tool.id === 'encrypt' || tool.id === 'pdf-protect';
-        const autocompleteMode = isCreation ? 'new-password' : 'current-password';
-        const placeholder =
-          field.id === 'owner-password'
-            ? 'Leave blank for secure random owner password'
-            : tool.id === 'pdf-unlock'
-              ? 'Leave blank if only owner restrictions exist'
-              : 'Enter password or passphrase';
-
-        const { wrap, input } = createActivePasswordField(field, autocompleteMode, placeholder);
-
-        if (field.id === 'password') {
-          passwordInput = input;
-          if (isCreation) {
-            strengthEl = createSafeElement('small', {
-              className: 'field-hint',
-              text: 'Enter a non-empty password or passphrase.',
-            });
-            wrap.appendChild(strengthEl);
-          }
-        } else if (field.id === 'confirm-password') {
-          confirmInput = input;
-          matchEl = createSafeElement('small', { className: 'field-hint', text: '' });
-          wrap.appendChild(matchEl);
-        } else if (field.id === 'owner-password') {
-          ownerPasswordInput = input;
-          ownerHintEl = createSafeElement('small', {
-            className: 'field-hint',
-            text: 'Optional. If blank, a random 32-character owner password is generated.',
-          });
-          wrap.appendChild(ownerHintEl);
-        }
-
-        input.addEventListener('input', () => {
-          if (isCreation && strengthEl && passwordInput) {
-            const pwBytes = textEncoder.encode(passwordInput.value).byteLength;
-            if (tool.id === 'pdf-protect' && pwBytes > MAX_PDF_PASSWORD_BYTES) {
-              strengthEl.textContent = `Exceeds ${MAX_PDF_PASSWORD_BYTES}-byte PDF R=6 limit (${pwBytes} bytes).`;
-              strengthEl.dataset.strength = 'weak';
-            } else {
-              const strength = evaluatePasswordStrength(passwordInput.value);
-              strengthEl.textContent = strength.label;
-              strengthEl.dataset.strength = strength.level;
-            }
-          }
-          if (isCreation && matchEl && passwordInput && confirmInput) {
-            if (!confirmInput.value) {
-              matchEl.textContent = '';
-              matchEl.dataset.match = '';
-            } else if (passwordInput.value === confirmInput.value) {
-              matchEl.textContent = 'Passwords match.';
-              matchEl.dataset.match = 'ok';
-            } else {
-              matchEl.textContent = 'Passwords do not match.';
-              matchEl.dataset.match = 'mismatch';
-            }
-          }
-          if (tool.id === 'pdf-protect' && ownerHintEl && ownerPasswordInput) {
-            const ownerBytes = textEncoder.encode(ownerPasswordInput.value).byteLength;
-            if (ownerBytes > MAX_PDF_PASSWORD_BYTES) {
-              ownerHintEl.textContent = `Owner password exceeds ${MAX_PDF_PASSWORD_BYTES}-byte limit (${ownerBytes} bytes).`;
-              ownerHintEl.dataset.strength = 'weak';
-            } else {
-              ownerHintEl.textContent =
-                'Optional. If blank, a random 32-character owner password is generated.';
-              ownerHintEl.dataset.strength = '';
-            }
-          }
+    if (tool.id === 'hash' && capability.available) {
+      hashControls = createHashGeneratorControls({
+        dropZone: dropZoneEl,
+        fileListEl,
+        errorListEl,
+        onChange: () => {
+          clearResultAndStage();
           updateActionAvailability();
-        });
+        },
+      });
+      formEl.prepend(hashControls.modeBar);
+      formEl.append(hashControls.textWrap, hashControls.algFieldset);
+    } else if (tool.id === 'integrity' && capability.available) {
+      integrityControls = createIntegrityControls({
+        validateFiles: validateSelectedFiles,
+        fileLimits: tool.fileLimits,
+        onChange: updateActionAvailability,
+        announce,
+        clearResult: clearResultAndStage,
+      });
+      formEl.prepend(integrityControls.modeBar);
+      formEl.append(
+        integrityControls.algWrap,
+        integrityControls.checksumWrap,
+        integrityControls.compareWrap
+      );
+    } else {
+      for (const field of tool.fields) {
+        if (isActiveTool && capability.available && field.type === 'password') {
+          const isCreation = tool.id === 'encrypt' || tool.id === 'pdf-protect';
+          const autocompleteMode = isCreation ? 'new-password' : 'current-password';
+          const placeholder =
+            field.id === 'owner-password'
+              ? 'Leave blank for secure random owner password'
+              : tool.id === 'pdf-unlock'
+                ? 'Leave blank if only owner restrictions exist'
+                : 'Enter password or passphrase';
 
-        fieldGrid.appendChild(wrap);
-      } else {
-        fieldGrid.appendChild(createDisabledField(field));
+          const { wrap, input } = createActivePasswordField(field, autocompleteMode, placeholder);
+
+          if (field.id === 'password') {
+            passwordInput = input;
+            if (isCreation) {
+              strengthEl = createSafeElement('small', {
+                className: 'field-hint',
+                text: 'Enter a non-empty password or passphrase.',
+              });
+              wrap.appendChild(strengthEl);
+            }
+          } else if (field.id === 'confirm-password') {
+            confirmInput = input;
+            matchEl = createSafeElement('small', { className: 'field-hint', text: '' });
+            wrap.appendChild(matchEl);
+          } else if (field.id === 'owner-password') {
+            ownerPasswordInput = input;
+            ownerHintEl = createSafeElement('small', {
+              className: 'field-hint',
+              text: 'Optional. If blank, a random 32-character owner password is generated.',
+            });
+            wrap.appendChild(ownerHintEl);
+          }
+
+          input.addEventListener('input', () => {
+            if (isCreation && strengthEl && passwordInput) {
+              const pwBytes = textEncoder.encode(passwordInput.value).byteLength;
+              if (tool.id === 'pdf-protect' && pwBytes > MAX_PDF_PASSWORD_BYTES) {
+                strengthEl.textContent = `Exceeds ${MAX_PDF_PASSWORD_BYTES}-byte PDF R=6 limit (${pwBytes} bytes).`;
+                strengthEl.dataset.strength = 'weak';
+              } else {
+                const strength = evaluatePasswordStrength(passwordInput.value);
+                strengthEl.textContent = strength.label;
+                strengthEl.dataset.strength = strength.level;
+              }
+            }
+            if (isCreation && matchEl && passwordInput && confirmInput) {
+              if (!confirmInput.value) {
+                matchEl.textContent = '';
+                matchEl.dataset.match = '';
+              } else if (passwordInput.value === confirmInput.value) {
+                matchEl.textContent = 'Passwords match.';
+                matchEl.dataset.match = 'ok';
+              } else {
+                matchEl.textContent = 'Passwords do not match.';
+                matchEl.dataset.match = 'mismatch';
+              }
+            }
+            if (tool.id === 'pdf-protect' && ownerHintEl && ownerPasswordInput) {
+              const ownerBytes = textEncoder.encode(ownerPasswordInput.value).byteLength;
+              if (ownerBytes > MAX_PDF_PASSWORD_BYTES) {
+                ownerHintEl.textContent = `Owner password exceeds ${MAX_PDF_PASSWORD_BYTES}-byte limit (${ownerBytes} bytes).`;
+                ownerHintEl.dataset.strength = 'weak';
+              } else {
+                ownerHintEl.textContent =
+                  'Optional. If blank, a random 32-character owner password is generated.';
+                ownerHintEl.dataset.strength = '';
+              }
+            }
+            updateActionAvailability();
+          });
+
+          fieldGrid.appendChild(wrap);
+        } else {
+          fieldGrid.appendChild(createDisabledField(field));
+        }
       }
-    }
 
-    formEl.appendChild(fieldGrid);
+      formEl.appendChild(fieldGrid);
+    }
 
     if (tool.id === 'pdf-protect' && capability.available) {
       const perms = createPdfPermissionsFieldset();
@@ -810,10 +1031,17 @@ export function initWorkspaceView({ state, elements, announce }) {
       const pw = passwordInput?.value ?? '';
       const ownerPw = ownerPasswordInput?.value ?? '';
 
-      if (!fileEntry?.fileRef) {
+      const isHashInputText = tool.id === 'hash' && hashControls?.getMode() === 'text';
+      if (!isHashInputText && !fileEntry?.fileRef) {
         return;
       }
-      if (tool.id !== 'pdf-unlock' && tool.id !== 'metadata' && pw.length === 0) {
+      if (
+        tool.id !== 'pdf-unlock' &&
+        tool.id !== 'metadata' &&
+        tool.id !== 'hash' &&
+        tool.id !== 'integrity' &&
+        pw.length === 0
+      ) {
         return;
       }
       if (
@@ -847,8 +1075,8 @@ export function initWorkspaceView({ state, elements, announce }) {
 
       const renderToken = workspaceRenderToken;
       const opTool = tool.id === 'metadata' ? { ...tool, id: 'metadata-remove' } : tool;
-      const handle = executeSecurityOperation(opTool, {
-        file: fileEntry.fileRef,
+      const opOptions = {
+        file: isHashInputText ? null : fileEntry?.fileRef,
         password: pw,
         ownerPassword: ownerPw,
         permissions,
@@ -861,7 +1089,18 @@ export function initWorkspaceView({ state, elements, announce }) {
             stageEl.hidden = false;
           }
         },
-      });
+      };
+      if (tool.id === 'hash' && hashControls) {
+        opOptions.mode = hashControls.getMode();
+        opOptions.text = hashControls.getText();
+        opOptions.algorithms = hashControls.getSelectedAlgorithms();
+      } else if (tool.id === 'integrity' && integrityControls) {
+        opOptions.mode = integrityControls.getMode();
+        opOptions.algorithm = integrityControls.getAlgorithm();
+        opOptions.expectedChecksum = integrityControls.getExpectedChecksum();
+        opOptions.comparisonFile = integrityControls.getComparisonFile()?.fileRef ?? null;
+      }
+      const handle = executeSecurityOperation(opTool, opOptions);
       activeOperationHandle = handle;
 
       try {
@@ -923,6 +1162,50 @@ export function initWorkspaceView({ state, elements, announce }) {
             buffer: result.buffer,
           });
           announce(`Cleaned file ready for download as ${outName}.`);
+        } else if (tool.id === 'hash') {
+          const isText = result.metadata?.mode === 'text';
+          const sourceLabel = isText ? 'UTF-8 Text Input' : fileEntry.displayName;
+          const downloadName = buildTextReportFilename(
+            isText ? 'text-input' : fileEntry.displayName,
+            'checksums'
+          );
+          showHashResult({
+            sourceLabel,
+            byteLength: result.metadata?.byteLength ?? 0,
+            digests: result.metadata?.digests ?? [],
+            downloadName,
+          });
+          announce(`Generated ${result.metadata?.digests?.length ?? 0} cryptographic digests.`);
+        } else if (tool.id === 'integrity') {
+          const m = result.metadata;
+          if (m?.mode === 'compare') {
+            showIntegrityResult({
+              mode: 'compare',
+              match: Boolean(m.match),
+              algorithm: m.algorithm,
+              fileAName: fileEntry.displayName,
+              fileBName: integrityControls?.getComparisonFile()?.displayName || 'comparison-file',
+              sizeA: m.sizeA,
+              sizeB: m.sizeB,
+              hashA: m.hashA,
+              hashB: m.hashB,
+            });
+          } else {
+            showIntegrityResult({
+              mode: 'checksum',
+              match: Boolean(m?.match),
+              algorithm: m?.algorithm,
+              fileName: fileEntry.displayName,
+              byteLength: m?.byteLength ?? fileEntry.size,
+              expected: m?.expected,
+              actual: m?.actual,
+            });
+          }
+          announce(
+            m?.match
+              ? 'Integrity verification passed: checksums match.'
+              : 'Integrity verification mismatch: checksums do not match.'
+          );
         }
       } catch (error) {
         if (renderToken !== workspaceRenderToken) {

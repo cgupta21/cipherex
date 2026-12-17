@@ -34,9 +34,12 @@ CIPHEREX/
 │   ├── ui/
 │   │   ├── a11y.js                # Live-region announcer, menu Escape handling, focus helpers
 │   │   ├── branding.js            # Keystone Lock animation controller (~1.8s)
+│   │   ├── hash-workspace.js      # Hash Generator & Integrity Verification workspace controls
 │   │   ├── icons.js               # Safe SVG icon factory
 │   │   ├── landing.js             # Toolkit grid, category filters, search
 │   │   └── workspace.js           # Workspace sidebar, dropzone, encrypt/decrypt UI, reset
+│   ├── hash/
+│   │   └── hash-engine.js         # Native Web Crypto SHA-256/384/512, hex validation, constant-time compare
 │   ├── metadata/
 │   │   ├── image-metadata.js      # Lossless JPEG, PNG, and WebP metadata inspector & stripper
 │   │   └── pdf-metadata.js        # QPDF-backed PDF /Info and XMP metadata removal & verifier
@@ -44,6 +47,7 @@ CIPHEREX/
 │   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.4.3 wrapper & output verifier
 │   ├── workers/
 │   │   ├── crypto.worker.js       # Dedicated Web Worker for .cipherex v1 operations
+│   │   ├── hash.worker.js         # Dedicated Web Worker for Web Crypto hashing & integrity checks
 │   │   ├── metadata.worker.js     # Dedicated Web Worker for image & PDF metadata removal
 │   │   └── pdf.worker.js          # Dedicated Web Worker for QPDF WASM PDF operations
 │   └── main.js                    # Application bootstrap

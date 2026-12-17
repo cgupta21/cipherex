@@ -69,9 +69,17 @@ describe('CIPHEREX Phase 01 App', () => {
     cleanupRouter();
   });
 
-  it('routes to all 12 workspaces with 5 active tools and 7 unavailable tools', () => {
+  it('routes to all 12 workspaces with 7 active tools and 5 unavailable tools', () => {
     const { cleanupRouter } = initApp();
-    const activeIds = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
+    const activeIds = new Set([
+      'encrypt',
+      'decrypt',
+      'pdf-protect',
+      'pdf-unlock',
+      'metadata',
+      'hash',
+      'integrity',
+    ]);
 
     for (const tool of TOOLS) {
       window.location.hash = `#tool/${tool.id}`;
@@ -87,7 +95,7 @@ describe('CIPHEREX Phase 01 App', () => {
 
       if (activeIds.has(tool.id)) {
         expect(document.getElementById('work-status').textContent).toBe('ACTIVE');
-        if (tool.id !== 'metadata') {
+        if (tool.id !== 'metadata' && tool.id !== 'hash' && tool.id !== 'integrity') {
           const pwInputs = document.querySelectorAll('#work-form input[type="password"]');
           expect(pwInputs.length).toBeGreaterThan(0);
           for (const pw of pwInputs) {

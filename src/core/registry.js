@@ -24,6 +24,15 @@ export const ENCRYPT_FILE_LIMITS = Object.freeze({
   acceptMimeTypes: null,
 });
 
+export const HASH_FILE_LIMITS = Object.freeze({
+  maxFiles: 1,
+  minFileSizeBytes: 0, // Empty (0 B) files have valid SHA digests
+  maxFileSizeBytes: 50 * 1024 * 1024, // 50 MiB Phase 05 limit
+  maxTotalBytes: 50 * 1024 * 1024,
+  acceptExtensions: null,
+  acceptMimeTypes: null,
+});
+
 export const DECRYPT_FILE_LIMITS = Object.freeze({
   maxFiles: 1,
   minFileSizeBytes: 66, // Minimum v1 container size (44B header + 4B metaLen + 2B JSON + 16B tag)
@@ -158,18 +167,18 @@ export const TOOLS = Object.freeze([
     title: 'Hash Generator',
     category: 'Verify',
     icon: 'hash',
-    description: 'Calculate a cryptographic checksum of a file.',
+    description: 'Compute SHA-256, SHA-384, and SHA-512 digests locally.',
     actionLabel: 'Generate hash',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: DEFAULT_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: HASH_FILE_LIMITS,
     fields: [
       {
         id: 'hash-algorithm',
         label: 'Hash algorithm',
         type: 'select',
-        options: ['SHA-256', 'SHA-512'],
+        options: ['SHA-256', 'SHA-384', 'SHA-512'],
       },
     ],
   },
@@ -178,18 +187,18 @@ export const TOOLS = Object.freeze([
     title: 'Integrity Verification',
     category: 'Verify',
     icon: 'shield',
-    description: 'Compare a file checksum with a trusted value.',
+    description: 'Verify a file against an expected checksum or compare two files.',
     actionLabel: 'Verify integrity',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: DEFAULT_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: HASH_FILE_LIMITS,
     fields: [
       {
         id: 'hash-algorithm',
         label: 'Hash algorithm',
         type: 'select',
-        options: ['SHA-256', 'SHA-512'],
+        options: ['SHA-256', 'SHA-384', 'SHA-512'],
       },
       { id: 'expected-checksum', label: 'Expected checksum', type: 'text' },
     ],

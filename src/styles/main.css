@@ -1166,3 +1166,100 @@ footer {
     gap: 10px;
   }
 }
+
+.mode-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mode-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mode-btn.is-active {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--raised);
+}
+
+.hash-text-wrap {
+  margin-bottom: 16px;
+}
+
+.field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+
+.drop-compact {
+  min-height: 110px;
+  padding: 16px;
+  margin-top: 14px;
+}
+
+.digest-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 10px;
+}
+
+.digest-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.digest-alg {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+}
+
+.digest-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.copy-btn {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.verdict-heading {
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}

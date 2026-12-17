@@ -31,7 +31,8 @@ Phase 04 activates **Metadata Removal** (`#tool/metadata`) for **JPEG/JPG**, **P
 
 - **Vitest**: `10` test files, `56` tests passed (`45` Phase 01–03B + `6` in [metadata.test.js](file:///C:/CG_PROJECT/CIPHEREX/tests/unit/metadata.test.js) + `5` in [metadata-hardening.test.js](file:///C:/CG_PROJECT/CIPHEREX/tests/unit/metadata-hardening.test.js)).
 - **Owner Local Playwright Run**: `78/78` passed (`26/26` Chromium, `26/26` Firefox, `26/26` WebKit; `0` failures, `0` skips, `0` retries; `46.2s`) including [metadata.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/metadata.spec.js) and [pdf-security.spec.js](file:///C:/CG_PROJECT/CIPHEREX/tests/e2e/pdf-security.spec.js).
-- **Combined Owner Verification**: **`134/134`** local executions passed.
+- **Owner Production Playwright Run (`https://cipherex.pages.dev/`)**: `15/15` passed (`5/5` Chromium, `5/5` Firefox, `5/5` WebKit; `0` failures, `0` skips, `0` retries; `32.2s`).
+- **Combined Owner Verification**: **`149/149`** executions passed.
 - **ESLint**: `0` errors, `0` warnings.
 - **Prettier**: Passed.
 - **npm audit**: `0` vulnerabilities.

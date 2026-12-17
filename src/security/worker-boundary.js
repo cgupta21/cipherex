@@ -20,6 +20,8 @@ const SUPPORTED_WORKER_OPS = new Set([
   'pdf-unlock',
   'metadata-inspect',
   'metadata-remove',
+  'hash',
+  'integrity',
 ]);
 const DEFAULT_TIMEOUT_MS = 90_000;
 
@@ -31,6 +33,11 @@ function defaultWorkerFactory(toolId) {
   }
   if (toolId === 'metadata-inspect' || toolId === 'metadata-remove') {
     return new Worker(new URL('../workers/metadata.worker.js', import.meta.url), {
+      type: 'module',
+    });
+  }
+  if (toolId === 'hash' || toolId === 'integrity') {
+    return new Worker(new URL('../workers/hash.worker.js', import.meta.url), {
       type: 'module',
     });
   }
@@ -134,6 +141,12 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       password = '',
       ownerPassword = '',
       permissions = null,
+      mode = null,
+      text = '',
+      algorithms = null,
+      algorithm = null,
+      expectedChecksum = '',
+      comparisonFile = null,
       timeoutMs = DEFAULT_TIMEOUT_MS,
       onStage,
     } = {}
@@ -157,10 +170,11 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       };
     }
 
+    const requiresFile = !(tool.id === 'hash' && mode === 'text');
     const requiresNonEmptyPassword =
-      tool.id !== 'pdf-unlock' && tool.id !== 'metadata-inspect' && tool.id !== 'metadata-remove';
+      tool.id === 'encrypt' || tool.id === 'decrypt' || tool.id === 'pdf-protect';
     if (
-      !(file instanceof Blob) ||
+      (requiresFile && !(file instanceof Blob)) ||
       typeof password !== 'string' ||
       (requiresNonEmptyPassword && password.length === 0)
     ) {
@@ -168,7 +182,10 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
         operationId: '',
         cancel: () => {},
         promise: Promise.reject(
-          createAppError('INVALID_REQUEST', 'A valid file and required password must be provided.')
+          createAppError(
+            'INVALID_REQUEST',
+            'A valid file and required password or input must be provided.'
+          )
         ),
       };
     }
@@ -249,6 +266,12 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
           password,
           ownerPassword,
           permissions,
+          mode,
+          text,
+          algorithms,
+          algorithm,
+          expectedChecksum,
+          comparisonFile,
         });
       } catch {
         cleanupWorker();

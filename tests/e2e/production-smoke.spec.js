@@ -92,7 +92,7 @@ function buildSyntheticPdfWithMetadata() {
 }
 
 test.describe('CIPHEREX Production Smoke Suite', () => {
-  test('starts cleanly with production CSP, zero external requests, and 5 active / 7 disabled tools', async ({
+  test('starts cleanly with production CSP, zero external requests, and 7 active / 5 disabled tools', async ({
     page,
     baseURL,
   }) => {
@@ -154,7 +154,15 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       expect(v.blockedURI).toContain('example.com');
     }
 
-    const activeIds = new Set(['encrypt', 'decrypt', 'pdf-protect', 'pdf-unlock', 'metadata']);
+    const activeIds = new Set([
+      'encrypt',
+      'decrypt',
+      'pdf-protect',
+      'pdf-unlock',
+      'metadata',
+      'hash',
+      'integrity',
+    ]);
     for (const id of TOOL_IDS) {
       await page.goto(`/#tool/${id}`);
       await expect(page.locator('#work-status')).toHaveText(
@@ -344,5 +352,44 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  test('computes SHA-256 and verifies integrity MATCH and MISMATCH in production', async ({
+    page,
+  }) => {
+    const payload = Buffer.from('CIPHEREX-PROD-HASH-TEST');
+
+    await page.goto('/#tool/hash');
+    await page.locator('#file-picker').setInputFiles({
+      name: 'digest-sample.bin',
+      mimeType: 'application/octet-stream',
+      buffer: payload,
+    });
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toContainText('SHA-256', { timeout: 30000 });
+    const hex = (await page.locator('#work-result .digest-hex').first().textContent()).trim();
+    expect(hex).toMatch(/^[0-9a-f]{64}$/);
+
+    await page.goto('/#tool/integrity');
+    await page.locator('#file-picker').setInputFiles({
+      name: 'digest-sample.bin',
+      mimeType: 'application/octet-stream',
+      buffer: payload,
+    });
+    await page.locator('#field-expected-checksum').fill(hex.toUpperCase());
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toContainText('MATCH — SHA-256', { timeout: 30000 });
+
+    const tampered = Buffer.from(payload);
+    tampered[0] ^= 0xff;
+    await page.locator('#file-picker').setInputFiles({
+      name: 'digest-sample-tampered.bin',
+      mimeType: 'application/octet-stream',
+      buffer: tampered,
+    });
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toContainText('MISMATCH — SHA-256', {
+      timeout: 30000,
+    });
   });
 });

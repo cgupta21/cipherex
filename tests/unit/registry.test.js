@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, TOOLS, filterTools, getToolById } from '../../src/core/registry.js';
 
-const ACTIVE_PHASE_04_IDS = new Set([
+const ACTIVE_PHASE_05_IDS = new Set([
   'encrypt',
   'decrypt',
   'pdf-protect',
   'pdf-unlock',
   'metadata',
+  'hash',
+  'integrity',
 ]);
 
 describe('Tool Registry', () => {
-  it('registers all 12 approved workspaces with 5 active in Phase 04 and 7 unavailable', () => {
+  it('registers all 12 approved workspaces with 7 active in Phase 05 and 5 unavailable', () => {
     expect(TOOLS).toHaveLength(12);
 
     const expectedIds = [
@@ -31,7 +33,7 @@ describe('Tool Registry', () => {
     expect(TOOLS.map((t) => t.id)).toEqual(expectedIds);
 
     for (const tool of TOOLS) {
-      if (ACTIVE_PHASE_04_IDS.has(tool.id)) {
+      if (ACTIVE_PHASE_05_IDS.has(tool.id)) {
         expect(tool.engineStatus).toBe('ready');
         expect(tool.workerReady).toBe(true);
       } else {

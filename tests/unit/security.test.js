@@ -82,7 +82,7 @@ describe('Security Guards & Worker Boundary', () => {
     const ctx = checkCryptoContext();
     expect(typeof ctx.secureContext).toBe('boolean');
 
-    const unavailableTool = getToolById('hash');
+    const unavailableTool = getToolById('password');
     const capability = getEngineCapability(unavailableTool);
     expect(capability.available).toBe(false);
 
