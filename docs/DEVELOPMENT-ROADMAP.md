@@ -68,10 +68,10 @@ Version: `0.8.0`
 - Owner-verified `202/202` combined coverage across runs (`82/82` Vitest + `96/96` local Playwright across initial `89/96` in `59.4s`, `93/96` rerun, and `3/3` targeted batch rerun in `6.5s` + `24/24` production Playwright on `https://cipherex.pages.dev/` in `30.2s`).
 - Remaining 2 tools stay disabled (`Digital Signatures`, `Permanent Redaction`).
 
-## Phase 08 — Permanent Redaction (Owner-Verified: 196/196 Local, `v0.8.0`)
+## Phase 08 — Permanent Redaction (Owner-Verified: 223/223 Combined, `v0.8.0`)
 
 - Destructive pixel-based redaction (`src/redaction/redaction-coords.js`, `src/redaction/redaction-engine.js`, `src/ui/redaction-workspace.js`) for unencrypted PDFs and JPEG/PNG/static WebP images (`25 MiB` input, `20` PDF pages, `150 DPI`, `12 MP`/page, `60 MP` aggregate, `50 MiB` export, `200` regions).
 - Lazy-loads `pdfjs-dist@6.5.438` (`isEvalSupported: false`, self-hosted worker and self-hosted `standard_fonts`/`cmaps`/`wasm`/`iccs` runtime assets via Vite plugin) and `pdf-lib@1.17.1` to emit brand-new image-only PDFs or lossless PNGs with zero original text, metadata, forms, annotations, or hidden layers.
 - PDF.js v6 document teardown through `loadingTask.destroy()` (`destroyPdfJsDocument`), active render cancellation via `AbortSignal`, and UI/worker cleanup verified across Chromium/Firefox/WebKit.
-- Owner-verified `196/196` local coverage (`91/91` Vitest + `105/105` local Playwright: `35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`) with independent Node.js pixel/PDF extraction checks; production smoke verification tracked in [PHASE-08-REPORT.md](PHASE-08-REPORT.md).
+- Owner-verified `223/223` combined coverage (`91/91` Vitest + `105/105` local Playwright: `35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s` + `27/27` production Playwright on `https://cipherex.pages.dev/` in `27.3s`) with independent Node.js pixel/PDF extraction checks; deployment verified with `208/208` live asset SHA-256 matches, `application/wasm` MIME for all `5` WASM assets, and production security headers. Details in [PHASE-08-REPORT.md](PHASE-08-REPORT.md).
 - Remaining 1 tool stays disabled (`Digital Signatures`).

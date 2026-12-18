@@ -30,7 +30,7 @@ Privacy-first browser-based file security and protection application.
 - **Secure Archives & Batch Processing** (Phase 07, owner-verified `178/178` combined local coverage):
   - **Secure Archives**: Bundles up to `20` flat files (`40 MiB` combined raw data) into a validated ZIP (`fflate@0.8.4`) encrypted inside a standard `.cipherex` v1 `AES-256-GCM` container (`src/workers/archive.worker.js`), with Central Directory & Local File Header validation, streaming decompression bomb protection, and CRC-32 checks.
   - **Batch Processing**: Sequential multi-file processing (`20` files, `100 MiB` combined input, `80 MiB` retained output limit) for `File Encryption`, `File Decryption`, `Metadata Removal`, and `Hash Generation`, with per-item status, `#cancel-op` cancellation, `Retry failed`, deterministic filename deduplication, and batch ZIP / `.txt` checksum downloads.
-- **Permanent Redaction** (Phase 08, owner-verified local `196/196`; production smoke pending live deployment):
+- **Permanent Redaction** (Phase 08, owner-verified `223/223` combined coverage):
   - Destructive pixel-based redaction for **PDF**, **JPEG/JPG**, **PNG**, and **static WebP** (`25 MiB` max input, `20` PDF pages, `150 DPI`, `8192 px` axis, `12 MP`/page, `60 MP` aggregate, `50 MiB` max export, `200` regions).
   - Interactive canvas editor with page navigation, undo/redo, explicit confirmation checkbox, cancellation, and full worker/PDF.js resource teardown.
   - Lazy-loads `pdfjs-dist@6.5.438` (`isEvalSupported: false`, self-hosted worker and self-hosted `standard_fonts`/`cmaps`/`wasm`/`iccs` runtime assets) and `pdf-lib@1.17.1` to reconstruct image-only PDFs or fresh lossless PNGs with zero original text, metadata, forms, annotations, or hidden layers.
@@ -58,8 +58,12 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
-- **Phase 08 Owner Verification (`v0.8.0`)**: **`196/196`** local coverage (`91/91` Vitest unit & integration tests + `105/105` local Playwright scenarios: `35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`), with `27/27` production smoke tests pending live deployment verification.
+- **Phase 08 Owner Verification (`v0.8.0`)**: **`223/223`** combined verified coverage:
+  - `91/91` unit & integration tests (Vitest, `16` files)
+  - `105/105` local Playwright scenarios (`35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`, `0` failures/retries)
+  - `27/27` production Playwright tests on `https://cipherex.pages.dev/` (`9/9` Chromium, `9/9` Firefox, `9/9` WebKit in `27.3s`, `0` failures/retries; initial `26/27` exposed an invalid synthetic PNG fixture in the Chromium production redaction test, fixed with a valid 12×12 RGBA fixture and rerun `27/27` with no production code changes)
   - Includes independent Node.js PNG pixel decoding and PDF raster extraction verifying rotated/cropped page accuracy, opaque black redaction pixels, preservation of unredacted content, CropBox clipping, absence of hidden text/metadata/forms/attachments, cancellation, zero external requests, and worker termination.
+  - Deployment verified live: `CIPHEREX v0.8.0`, `208/208` local `dist/` files matched live SHA-256 byte-for-byte, all `5` `.wasm` assets served as `application/wasm`, and production CSP/security headers present.
   - `npm audit`: `0` vulnerabilities; `format:check`, `lint`, `test`, `build`, and `git diff --check` all passed.
 - **Phase 07 Owner Verification (`v0.7.0`)**: **`202/202`** combined verified coverage across runs:
   - `82/82` unit & integration tests (Vitest)

@@ -1,6 +1,6 @@
 # CIPHEREX Phase 08 — Permanent Redaction Report
 
-Version: `0.8.0` (Owner-Verified Local; production smoke pending live deployment)
+Version: `0.8.0` (Owner-Verified: 223/223 Combined)
 
 ## Summary
 
@@ -69,10 +69,17 @@ During initial owner verification, all six redaction browser tests (Chromium/Fir
 - **`105/105` passed in `55.6s`** across Chromium, Firefox, and WebKit (`35/35` each; `3` redaction tests per browser including the targeted redaction suite `9/9` in `16.8s`).
 - Combined local coverage: **`196/196`** (`91` Vitest + `105` local browser).
 
-### Production Smoke (Playwright)
+### Production Smoke & Deployment Verification (Playwright)
 
-- Prepared: `27` tests (`9` Chromium, `9` Firefox, `9` WebKit) in `tests/e2e/production-smoke.spec.js` targeting `https://cipherex.pages.dev/`.
-- Live production execution result is recorded below after deployment verification.
+- **Live production run**: **`27/27` passed in `27.3s`** (`9/9` Chromium, `9/9` Firefox, `9/9` WebKit; `0` failures/retries) against `https://cipherex.pages.dev/` via `npx playwright test --config=playwright.prod.config.js`.
+- **Initial production run**: `26/27` passed. The Chromium redaction smoke test failed because `buildSyntheticPngWithMetadata()` declared a `12×12` IHDR with a truncated 1×1 IDAT payload; Firefox/WebKit tolerated the malformed fixture, but Chromium's `createImageBitmap` rejected it, leaving `#redact-editor` hidden. **Fix (test-only)**: rebuilt the fixture as a valid `12×12` RGBA PNG with real scanlines, source `tEXt` metadata, colored left/right halves, plus output download assertions (PNG signature, `12×12` dimensions, metadata sentinel absent, zero external requests). No production code changes were required; rerun passed `27/27`.
+- **Deployment verification**:
+  - Live `https://cipherex.pages.dev/` serves `CIPHEREX v0.8.0` and `11 security tools active` (`assets/index-uMohQ06x.js`), matching the local production build.
+  - **Asset integrity**: all `208` deployed files (total `7,951,014` bytes, excluding `_headers`) matched local `dist/` SHA-256 digests byte-for-byte (`0` mismatches).
+  - **WASM MIME**: all `5` deployed `.wasm` assets (`assets/qpdf-core-B7LJa5Rp.wasm` and `pdfjs/wasm/{jbig2,openjpeg,qcms_bg,quickjs-eval}.wasm`) returned `Content-Type: application/wasm`.
+  - **Security headers**: production responses include CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ...; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and restrictive `Permissions-Policy`.
+  - Live production smoke covers all `11` active tools/`1` disabled tool status, CSP/zero-external-request startup, encryption/decryption, QPDF WASM protect/unlock and metadata removal, PNG metadata removal, hashing/integrity, password generation, archives/batch processing, and destructive PNG redaction with zero external requests.
+- **Combined verified coverage**: **`223/223`** (`91` Vitest + `105` local browser + `27` production browser).
 
 ### Tooling Checks
 
