@@ -1,6 +1,7 @@
 import { mkdtemp, readFile as readFileAsync, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 const TOOL_IDS = [
@@ -52,16 +53,32 @@ function makePngChunk(type, data) {
 
 function buildSyntheticPngWithMetadata() {
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const width = 12;
+  const height = 12;
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(12, 0);
-  ihdr.writeUInt32BE(12, 4);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
-  ihdr[9] = 6;
+  ihdr[9] = 6; // RGBA
+  // Valid 12x12 RGBA scanlines so browsers can decode the fixture for redaction.
+  const raw = Buffer.alloc(height * (1 + width * 4));
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (1 + width * 4);
+    raw[rowStart] = 0; // filter None
+    for (let x = 0; x < width; x += 1) {
+      const px = rowStart + 1 + x * 4;
+      const color = x < width / 2 ? [220, 40, 40, 255] : [30, 150, 230, 255];
+      raw[px] = color[0];
+      raw[px + 1] = color[1];
+      raw[px + 2] = color[2];
+      raw[px + 3] = color[3];
+    }
+  }
   return Buffer.concat([
     sig,
     makePngChunk('IHDR', ihdr),
     makePngChunk('tEXt', Buffer.from('Author\0ProdSmokeUser')),
-    makePngChunk('IDAT', Buffer.from([0x78, 0x9c, 0x63, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01])),
+    makePngChunk('IDAT', deflateSync(raw)),
     makePngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -573,6 +590,17 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     const dlLink = page.locator('#work-result a[download="prod-redact-redacted.png"]');
     await expect(dlLink).toBeVisible({ timeout: 15000 });
     await expect(page.locator('#work-result')).not.toHaveClass(/work-result-error/);
+
+    const dlPromise = page.waitForEvent('download');
+    await dlLink.click();
+    const dl = await dlPromise;
+    const outBytes = await readFileAsync(await dl.path());
+    expect(outBytes.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    );
+    expect(outBytes.readUInt32BE(16)).toBe(12);
+    expect(outBytes.readUInt32BE(20)).toBe(12);
+    expect(outBytes.toString('latin1')).not.toContain('ProdSmokeUser');
     expect(externalRequests).toEqual([]);
   });
 });
