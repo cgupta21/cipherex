@@ -44,6 +44,7 @@ CIPHEREX/
 │   │   ├── icons.js               # Safe SVG icon factory
 │   │   ├── landing.js             # Toolkit grid, category filters, search
 │   │   ├── password-workspace.js  # Password Generator workspace controls & transient result view
+│   │   ├── redaction-workspace.js # Interactive canvas Permanent Redaction editor & disclosures
 │   │   └── workspace.js           # Workspace sidebar, dropzone, encrypt/decrypt UI, reset
 │   ├── hash/
 │   │   └── hash-engine.js         # Native Web Crypto SHA-256/384/512, hex validation, constant-time compare
@@ -54,6 +55,9 @@ CIPHEREX/
 │   │   └── password-engine.js     # Unbiased CSPRNG password generator & exact Inclusion-Exclusion entropy
 │   ├── pdf/
 │   │   └── qpdf-engine.js         # Lazy-loaded QPDF WASM 12.4.3 wrapper & output verifier
+│   ├── redaction/
+│   │   ├── redaction-coords.js    # Normalized [0..1] coords, outward rounding, & pixel replacement
+│   │   └── redaction-engine.js    # Lazy pdfjs-dist / pdf-lib destructive PDF & image redaction
 │   ├── workers/
 │   │   ├── archive.worker.js      # Dedicated Web Worker for Secure Archives
 │   │   ├── crypto.worker.js       # Dedicated Web Worker for .cipherex v1 operations

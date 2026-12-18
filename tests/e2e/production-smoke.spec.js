@@ -92,7 +92,7 @@ function buildSyntheticPdfWithMetadata() {
 }
 
 test.describe('CIPHEREX Production Smoke Suite', () => {
-  test('starts cleanly with production CSP, zero external requests, and 10 active / 2 disabled tools', async ({
+  test('starts cleanly with production CSP, zero external requests, and 11 active / 1 disabled tools', async ({
     page,
     baseURL,
   }) => {
@@ -165,6 +165,7 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       'password',
       'archive',
       'batch',
+      'redact',
     ]);
     for (const id of TOOL_IDS) {
       await page.goto(`/#tool/${id}`);
@@ -542,5 +543,36 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     await page.locator('#field-confirm-password').fill('prod-batch-pw');
     await page.locator('#process').click();
     await expect(page.locator('#batch-download-zip')).toBeVisible({ timeout: 30000 });
+  });
+
+  test('permanently redacts an image in production with zero external requests', async ({
+    page,
+    baseURL,
+  }) => {
+    const prodOrigin = new URL(baseURL).origin;
+    const externalRequests = [];
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.origin !== prodOrigin && url.protocol !== 'blob:' && url.protocol !== 'data:') {
+        externalRequests.push(req.url());
+      }
+    });
+
+    const png = buildSyntheticPngWithMetadata();
+    await page.goto('/#tool/redact');
+    await page.locator('#file-picker').setInputFiles({
+      name: 'prod-redact.png',
+      mimeType: 'image/png',
+      buffer: png,
+    });
+    await expect(page.locator('#redact-editor')).toBeVisible({ timeout: 15000 });
+    await page.locator('#redact-add-region').click();
+    await page.locator('#redact-confirm-export').check();
+    await page.locator('#process').click();
+
+    const dlLink = page.locator('#work-result a[download="prod-redact-redacted.png"]');
+    await expect(dlLink).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#work-result')).not.toHaveClass(/work-result-error/);
+    expect(externalRequests).toEqual([]);
   });
 });

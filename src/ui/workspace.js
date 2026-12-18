@@ -24,6 +24,7 @@ import { generatePasswords } from '../password/password-engine.js';
 import { createPasswordGeneratorControls } from './password-workspace.js';
 import { createArchiveWorkspaceControls } from './archive-workspace.js';
 import { createBatchWorkspaceControls } from './batch-workspace.js';
+import { createRedactionWorkspaceControls } from './redaction-workspace.js';
 
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
@@ -57,6 +58,7 @@ const ACTIVE_TOOL_IDS = new Set([
   'password',
   'archive',
   'batch',
+  'redact',
 ]);
 
 function buildPdfOutputName(originalName, suffix) {
@@ -389,6 +391,18 @@ export function initWorkspaceView({ state, elements, announce }) {
       return;
     }
 
+    if (tool.id === 'redact') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side destructive pixel-based Permanent Redaction (PDF, JPEG, PNG, static WebP).',
+        }),
+        document.createTextNode(
+          ' Selected regions are replaced with opaque black pixels in a brand-new file (150 DPI image-only PDF or lossless PNG). Original files remain unchanged.'
+        )
+      );
+      return;
+    }
+
     noticeEl.append(
       createSafeElement('strong', { text: 'Security engine unavailable.' }),
       document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
@@ -703,6 +717,26 @@ export function initWorkspaceView({ state, elements, announce }) {
         if (isMetadataTool && capability.available && validFiles.length === 1) {
           await runMetadataInspection(validFiles[0]);
         }
+
+        if (tool.id === 'redact' && redactionControls && capability.available) {
+          redactionControls.dispose();
+          if (validFiles.length === 1) {
+            try {
+              const info = await redactionControls.loadFile(validFiles[0].fileRef);
+              announce(
+                info.format === 'pdf'
+                  ? `Loaded ${info.pageCount}-page PDF for permanent redaction.`
+                  : `Loaded ${info.width}×${info.height} image for permanent redaction.`
+              );
+            } catch (err) {
+              const msg = err?.userMessage || 'Failed to load file for redaction.';
+              showErrorResult(msg);
+              announce(msg);
+            } finally {
+              updateActionAvailability();
+            }
+          }
+        }
       };
 
       fileInput.addEventListener('change', () => {
@@ -746,6 +780,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     let passwordControls = null;
     let archiveControls = null;
     let batchControls = null;
+    let redactionControls = null;
 
     if (isMetadataTool) {
       metadataPanelEl = createSafeElement('section', {
@@ -934,6 +969,13 @@ export function initWorkspaceView({ state, elements, announce }) {
         processBtn.setAttribute('aria-disabled', String(!canRun));
         return;
       }
+
+      if (tool.id === 'redact' && redactionControls) {
+        const canRun = hasFile && redactionControls.isValid();
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -1059,6 +1101,14 @@ export function initWorkspaceView({ state, elements, announce }) {
         batchControls.queueListEl,
         batchControls.batchActions
       );
+    } else if (tool.id === 'redact' && capability.available) {
+      redactionControls = createRedactionWorkspaceControls({
+        onValidationChange: updateActionAvailability,
+        clearResult: clearResultAndStage,
+        announce,
+      });
+      activeDisposeFn = redactionControls.dispose;
+      formEl.appendChild(redactionControls.editorWrap);
     } else {
       for (const field of tool.fields) {
         if (isActiveTool && capability.available && field.type === 'password') {
@@ -1260,6 +1310,57 @@ export function initWorkspaceView({ state, elements, announce }) {
           if (renderToken === workspaceRenderToken) {
             isProcessing = false;
             activeOperationHandle = null;
+            if (cancelBtn) cancelBtn.hidden = true;
+            if (stageEl) stageEl.hidden = true;
+            updateActionAvailability();
+          }
+        }
+        return;
+      }
+
+      if (tool.id === 'redact' && redactionControls) {
+        if (!redactionControls.isValid()) return;
+        clearResultAndStage();
+        isProcessing = true;
+        updateActionAvailability();
+        if (cancelBtn) cancelBtn.hidden = false;
+        if (stageEl) {
+          stageEl.textContent = 'Applying permanent pixel redaction…';
+          stageEl.hidden = false;
+        }
+        const renderToken = workspaceRenderToken;
+        try {
+          const res = await redactionControls.exportRedacted((st) => {
+            if (renderToken !== workspaceRenderToken) return;
+            if (stageEl) {
+              stageEl.textContent = STAGE_LABELS[st] || `Processing (${st})…`;
+              stageEl.hidden = false;
+            }
+          });
+          if (renderToken !== workspaceRenderToken) return;
+          const selectedEntry = state.getState().selectedFiles[0];
+          const clean = sanitizeFilename(selectedEntry?.displayName || 'document');
+          const dot = clean.lastIndexOf('.');
+          const stem = dot > 0 ? clean.slice(0, dot) : clean;
+          const outName = `${stem || 'document'}-redacted.${res.format === 'pdf' ? 'pdf' : 'png'}`;
+          showDownloadResult({
+            title: 'Permanent redaction complete',
+            detail:
+              res.format === 'pdf'
+                ? `Reconstructed ${res.pageCount}-page image-only PDF (${formatByteSize(res.outputBytes.byteLength)}) with ${redactionControls.getRectCount()} redacted regions.`
+                : `Encoded new sanitized PNG (${res.width}×${res.height}, ${formatByteSize(res.outputBytes.byteLength)}) with ${redactionControls.getRectCount()} redacted regions.`,
+            filename: outName,
+            buffer: res.outputBytes.buffer,
+          });
+          announce(`Sanitized file ready for download as ${outName}.`);
+        } catch (err) {
+          if (renderToken !== workspaceRenderToken) return;
+          const msg = err?.userMessage || 'Permanent redaction failed.';
+          showErrorResult(msg);
+          announce(msg);
+        } finally {
+          if (renderToken === workspaceRenderToken) {
+            isProcessing = false;
             if (cancelBtn) cancelBtn.hidden = true;
             if (stageEl) stageEl.hidden = true;
             updateActionAvailability();
@@ -1487,6 +1588,9 @@ export function initWorkspaceView({ state, elements, announce }) {
 
     if (cancelBtn) {
       cancelBtn.onclick = () => {
+        if (redactionControls) {
+          redactionControls.cancelExport();
+        }
         if (batchControls?.isRunning()) {
           batchControls.cancelBatch();
           return;

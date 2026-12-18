@@ -84,7 +84,7 @@ export function getEngineCapability(tool) {
     };
   }
 
-  if (typeof Worker === 'undefined' && tool.id !== 'password') {
+  if (typeof Worker === 'undefined' && tool.id !== 'password' && tool.id !== 'redact') {
     return {
       available: false,
       reason: 'Web Workers are unavailable in this browser environment.',

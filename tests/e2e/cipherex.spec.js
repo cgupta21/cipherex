@@ -54,7 +54,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 10 active tools and 2 unavailable tools', async ({
+  test('navigates all 12 workspaces with 11 active tools and 1 unavailable tool', async ({
     page,
   }) => {
     const activeIds = new Set([
@@ -68,6 +68,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
       'password',
       'archive',
       'batch',
+      'redact',
     ]);
     await page.goto('/');
 
@@ -111,6 +112,9 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
           await expect(page.locator('#batch-operation')).toBeEnabled();
           await expect(page.locator('#file-picker')).toBeEnabled();
           await expect(page.locator('#batch-progress')).toContainText('Queue: 0 files');
+        } else if (id === 'redact') {
+          await expect(page.locator('#file-picker')).toBeEnabled();
+          await expect(page.locator('#redact-editor')).toBeHidden();
         }
       } else {
         await expect(page.locator('#work-status')).toHaveText('UNAVAILABLE');

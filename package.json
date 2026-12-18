@@ -1,6 +1,6 @@
 {
   "name": "cipherex",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Privacy-first browser-based file security and protection application.",
   "license": "MIT",
   "type": "module",
@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@wasm-zoo/qpdf": "0.1.2",
-    "fflate": "0.8.4"
+    "fflate": "0.8.4",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438"
   }
 }

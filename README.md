@@ -1,4 +1,4 @@
-# CIPHEREX (`v0.7.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v0.8.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
@@ -9,7 +9,7 @@ Privacy-first browser-based file security and protection application.
 - **Signature Animation**: 06 — Keystone Lock
 - **License**: MIT (free and open-source)
 
-## Implemented Functionality (10 of 12 Tools Active)
+## Implemented Functionality (11 of 12 Tools Active)
 
 - **File Encryption & File Decryption** (Phase 02 / 02A, owner-verified `93/93`):
   - Native Web Crypto API (`AES-256-GCM`, `128`-bit tag, `PBKDF2-HMAC-SHA-256` with `600,000` iterations, `16`-byte random salt, `12`-byte random IV, non-extractable `CryptoKey`).
@@ -30,8 +30,12 @@ Privacy-first browser-based file security and protection application.
 - **Secure Archives & Batch Processing** (Phase 07, owner-verified `178/178` combined local coverage):
   - **Secure Archives**: Bundles up to `20` flat files (`40 MiB` combined raw data) into a validated ZIP (`fflate@0.8.4`) encrypted inside a standard `.cipherex` v1 `AES-256-GCM` container (`src/workers/archive.worker.js`), with Central Directory & Local File Header validation, streaming decompression bomb protection, and CRC-32 checks.
   - **Batch Processing**: Sequential multi-file processing (`20` files, `100 MiB` combined input, `80 MiB` retained output limit) for `File Encryption`, `File Decryption`, `Metadata Removal`, and `Hash Generation`, with per-item status, `#cancel-op` cancellation, `Retry failed`, deterministic filename deduplication, and batch ZIP / `.txt` checksum downloads.
-- **Disabled / Planned Functionality (2 Remaining Tools)**:
-  - Digital Signatures and Permanent Redaction remain **disabled** (`UNAVAILABLE`).
+- **Permanent Redaction** (Phase 08, owner-verified local `196/196`; production smoke pending live deployment):
+  - Destructive pixel-based redaction for **PDF**, **JPEG/JPG**, **PNG**, and **static WebP** (`25 MiB` max input, `20` PDF pages, `150 DPI`, `8192 px` axis, `12 MP`/page, `60 MP` aggregate, `50 MiB` max export, `200` regions).
+  - Interactive canvas editor with page navigation, undo/redo, explicit confirmation checkbox, cancellation, and full worker/PDF.js resource teardown.
+  - Lazy-loads `pdfjs-dist@6.5.438` (`isEvalSupported: false`, self-hosted worker and self-hosted `standard_fonts`/`cmaps`/`wasm`/`iccs` runtime assets) and `pdf-lib@1.17.1` to reconstruct image-only PDFs or fresh lossless PNGs with zero original text, metadata, forms, annotations, or hidden layers.
+- **Disabled / Planned Functionality (1 Remaining Tool)**:
+  - Digital Signatures remains **disabled** (`UNAVAILABLE`).
 
 ## Quick Start & Verification Commands
 
@@ -54,8 +58,13 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
-- **Phase 07 Owner Verification (`v0.7.0`)**: **`178/178`** combined local coverage across runs (`82/82` Vitest + `96/96` local Playwright scenarios across Chromium `32/32`, Firefox `32/32`, WebKit `32/32`):
-  - Initial run: `89/96` in `59.4s` (`7` failures across `#batch-download-zip`, `"Hash"` search count `2`, and WebKit same-origin `blob:` URL classification); rerun: `93/96` (`#cancel` vs `#cancel-op` selector); final targeted batch verification: `3/3` passed in `6.5s` without retries.
+- **Phase 08 Owner Verification (`v0.8.0`)**: **`196/196`** local coverage (`91/91` Vitest unit & integration tests + `105/105` local Playwright scenarios: `35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`), with `27/27` production smoke tests pending live deployment verification.
+  - Includes independent Node.js PNG pixel decoding and PDF raster extraction verifying rotated/cropped page accuracy, opaque black redaction pixels, preservation of unredacted content, CropBox clipping, absence of hidden text/metadata/forms/attachments, cancellation, zero external requests, and worker termination.
+  - `npm audit`: `0` vulnerabilities; `format:check`, `lint`, `test`, `build`, and `git diff --check` all passed.
+- **Phase 07 Owner Verification (`v0.7.0`)**: **`202/202`** combined verified coverage across runs:
+  - `82/82` unit & integration tests (Vitest)
+  - `96/96` local browser scenarios (`32/32` Chromium, `32/32` Firefox, `32/32` WebKit; initial `89/96` in `59.4s`, rerun `93/96`, targeted batch rerun `3/3` in `6.5s`)
+  - `24/24` production browser tests on `https://cipherex.pages.dev/` (`8/8` Chromium, `8/8` Firefox, `8/8` WebKit, `30.2s`)
 - **Phase 06 Owner Verification (`v0.6.0`)**: **`182/182`** combined verified coverage across runs (`0` failures in final verification):
   - `71/71` unit & integration tests (Vitest)
   - `90/90` local browser tests (`30/30` Chromium, `30/30` Firefox, `30/30` WebKit, `48.7s`)
@@ -75,6 +84,7 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Password Generator Design](docs/PASSWORD-GENERATOR-DESIGN.md)
 - [Secure Archive Design](docs/SECURE-ARCHIVE-DESIGN.md)
 - [Batch Processing Design](docs/BATCH-PROCESSING-DESIGN.md)
+- [Permanent Redaction Design](docs/PERMANENT-REDACTION-DESIGN.md)
 - [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md)
@@ -88,3 +98,4 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Phase 05 Report](docs/PHASE-05-REPORT.md)
 - [Phase 06 Report](docs/PHASE-06-REPORT.md)
 - [Phase 07 Report](docs/PHASE-07-REPORT.md)
+- [Phase 08 Report](docs/PHASE-08-REPORT.md)

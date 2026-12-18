@@ -16,6 +16,16 @@
 - **Transitive Dependencies**: None (`0`)
 - **Usage in CIPHEREX**: Self-hosted ES module (`src/archive/zip-engine.js`) for bounded ZIP archive creation and streaming extraction inside `src/workers/archive.worker.js` and `src/batch/batch-engine.js`.
 
+### `pdfjs-dist` (`6.5.438`)
+
+- **License**: Apache-2.0 (https://github.com/mozilla/pdf.js)
+- **Usage in CIPHEREX**: Lazy-loaded local PDF renderer (`isEvalSupported: false`, self-hosted worker) for Permanent Redaction preview and rasterization.
+
+### `pdf-lib` (`1.17.1`)
+
+- **License**: MIT (https://github.com/Hopding/pdf-lib)
+- **Usage in CIPHEREX**: Lazy-loaded image-only PDF builder for Permanent Redaction export.
+
 ## Development & Testing Dependencies
 
 - `vite` (MIT)

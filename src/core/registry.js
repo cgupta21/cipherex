@@ -51,6 +51,15 @@ export const BATCH_FILE_LIMITS = Object.freeze({
   acceptMimeTypes: null,
 });
 
+export const REDACT_FILE_LIMITS = Object.freeze({
+  maxFiles: 1,
+  minFileSizeBytes: 1,
+  maxFileSizeBytes: 25 * 1024 * 1024,
+  maxTotalBytes: 25 * 1024 * 1024,
+  acceptExtensions: ['.pdf', '.jpg', '.jpeg', '.png', '.webp'],
+  acceptMimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+});
+
 export const DECRYPT_FILE_LIMITS = Object.freeze({
   maxFiles: 1,
   minFileSizeBytes: 66, // Minimum v1 container size (44B header + 4B metaLen + 2B JSON + 16B tag)
@@ -294,18 +303,18 @@ export const TOOLS = Object.freeze([
     title: 'Permanent Redaction',
     category: 'Privacy',
     icon: 'erase',
-    description: 'Permanently remove selected sensitive PDF content.',
-    actionLabel: 'Redact PDF',
+    description: 'Destructively replace selected PDF and image regions with opaque black.',
+    actionLabel: 'Apply permanent redaction',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: PDF_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: REDACT_FILE_LIMITS,
     fields: [
       {
         id: 'workflow',
         label: 'Redaction workflow',
         type: 'select',
-        options: ['Review and select regions (pending)'],
+        options: ['Destructive raster pixel replacement (150 DPI PDF / lossless PNG)'],
       },
     ],
   },
