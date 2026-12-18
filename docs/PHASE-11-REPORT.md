@@ -135,12 +135,42 @@ impact, reproduction, remediation, and regression-test references.
 
 ## Commit SHA and Deployment Status
 
-- Main implementation commit: **PENDING** (`security: complete CIPHEREX Phase
-11 audit and hardening`).
-- Deployment: **PENDING** — Cloudflare Pages deployment, live buildId, headers,
-  uncached asset integrity, production smoke, and offline production check will
-  be recorded after push and deployment verification.
-- Local/remote parity: **PENDING**.
+- Initial Phase 11 audit/hardening commit on `main`:
+  `a789df218a8a8a3b4a3a45f1325112ea994f9444`
+  (`security: complete CIPHEREX Phase 11 audit and hardening`).
+- Follow-up production offline fix and report update commit on `main`:
+  `318d481294194231fd65b6caf709c1cdaa4e9db8`
+  (`security: complete CIPHEREX Phase 11 audit and hardening`), fixing
+  CX-SEC-11-12 and strengthening the production smoke test.
+- This report was finalized in a follow-up documentation commit on `main`;
+  local and remote `main` were verified in parity after each push.
+- Deployment: **Succeeded**. Cloudflare Pages deployed the follow-up commit and
+  https://cipherex.pages.dev/ serves `v0.11.0`, buildId
+  `713cf97b168bbb93`, 216 assets / 8,035,051 bytes (~7.66 MiB), 7 shell assets,
+  and footer `Phase 11 - Security Audit & Hardening` / `CIPHEREX v0.11.0 - 12
+security tools active`. (The initial deployment of `a789df2` served buildId
+  `329ec91329079d8e` and exposed CX-SEC-11-12; it was superseded by the fix
+  deployment.)
+- Production security headers verified live on `/`: `Content-Security-Policy`
+  (matching `public/_headers`), `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and the configured
+  `Permissions-Policy`.
+- Uncached asset integrity: **216/216** deployed manifest assets matched
+  expected byte size, SHA-256, and MIME type (0 failures), using no-cache
+  requests; deployed `sw.js` and `offline-core.js` matched local `dist/`
+  byte-for-byte.
+- Production Playwright smoke suite: **36/36 passing** (12 tests x Chromium,
+  Firefox, WebKit; 55.1 s), including the strengthened service-worker readiness
+  assertion in the offline-readiness test.
+- Real offline production check (single Chromium session, non-intrusive):
+  enabled full offline mode, verified `cipherex-shell-713cf97b168bbb93` (7
+  entries) and `cipherex-full-713cf97b168bbb93` (216 entries), confirmed a
+  cached asset retained all five allowlisted security headers, switched the
+  browser context offline, reloaded successfully with 12 tool cards and status
+  `Offline - full offline ready`, generated a 24-character password offline,
+  and observed zero external requests.
+- Combined final verification: **307/307** (142 Vitest + 129 local Playwright
+  - 36 production smoke), plus real offline production verification.
 
 ## Known Limitations and Residual Risks
 
