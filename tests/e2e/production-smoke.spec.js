@@ -708,4 +708,110 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     });
     expect(externalRequests).toEqual([]);
   });
+
+  test('verifies offline readiness, service worker, manifest, and deployed asset integrity', async ({
+    page,
+  }) => {
+    const swResp = await page.request.get('/sw.js');
+    expect(swResp.status()).toBe(200);
+    expect(swResp.headers()['content-type']).toContain('javascript');
+
+    // Offline manifest is available via an independent uncached request
+    const manifestResp = await page.request.get('/offline-manifest.json', {
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    expect(manifestResp.status()).toBe(200);
+    const manifest = await manifestResp.json();
+    expect(manifest.buildId).toMatch(/^[0-9a-f]{16}$/);
+    expect(manifest.assets.length).toBeGreaterThan(0);
+    expect(manifest.shell).toContain('index.html');
+
+    // Verify each manifest asset exists, has expected size, hash, and MIME via uncached requests
+    const failures = [];
+    for (const asset of manifest.assets) {
+      const res = await page.request.get(`/${asset.url}`, {
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (res.status() !== 200) {
+        failures.push(`${asset.url}: HTTP ${res.status()}`);
+        continue;
+      }
+      const body = await res.body();
+      if (body.byteLength !== asset.size) {
+        failures.push(`${asset.url}: size mismatch ${body.byteLength} !== ${asset.size}`);
+      }
+      // Hash check
+      const hash = await page.evaluate(async (bytes) => {
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }, body);
+      if (hash !== asset.sha256) {
+        failures.push(`${asset.url}: hash mismatch`);
+      }
+      const ct = res.headers()['content-type'] ?? '';
+      const expected = asset.mime.split(';')[0].trim().toLowerCase();
+      const actual = ct.split(';')[0].trim().toLowerCase();
+      if (actual !== expected && !(expected === 'text/javascript' && actual === 'application/javascript')) {
+        failures.push(`${asset.url}: MIME mismatch ${ct} !== ${asset.mime}`);
+      }
+    }
+    expect(failures).toEqual([]);
+
+    // Service worker registration and offline readiness status through the offline panel
+    await page.goto('/');
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#offline-toggle')).toBeVisible();
+    await page.locator('#offline-toggle').click();
+    await expect(page.locator('#offline-panel')).toBeVisible();
+
+    // Fresh visitor: shell cached after install, full offline not ready until prepared
+    await expect(page.locator('#offline-status')).toBeVisible();
+  });
+
+  test('confirms no sensitive user data enters any browser storage in production', async ({
+    page,
+  }) => {
+    await page.goto('/#tool/encrypt');
+    const payload = Buffer.from('CIPHEREX-PROD-STORAGE-PROBE');
+    await page.locator('#file-picker').setInputFiles({
+      name: 'storage-probe.txt',
+      mimeType: 'text/plain',
+      buffer: payload,
+    });
+    await page.locator('#field-password').fill('probe-pw');
+    await page.locator('#field-confirm-password').fill('probe-pw');
+    await page.locator('#process').click();
+
+    const encLink = page.locator('#work-result a[download="encrypted-file.cipherex"]');
+    await expect(encLink).toBeVisible({ timeout: 30000 });
+    const dlPromise = page.waitForEvent('download');
+    await encLink.click();
+    await dlPromise;
+
+    const storage = await page.evaluate(() => {
+      const local = {};
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        local[k] = localStorage.getItem(k);
+      }
+      const session = {};
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const k = sessionStorage.key(i);
+        session[k] = sessionStorage.getItem(k);
+      }
+      return { local, session, cookies: document.cookie };
+    });
+
+    // Only the legitimate theme preference may persist
+    expect(Object.keys(storage.local)).toEqual(['cipherex-theme']);
+    expect(storage.session).toEqual({});
+    expect(storage.cookies).toBe('');
+
+    // Probe payload and password must not appear in persisted storage strings
+    const allStorage = JSON.stringify(storage);
+    expect(allStorage).not.toContain('CIPHEREX-PROD-STORAGE-PROBE');
+    expect(allStorage).not.toContain('probe-pw');
+  });
 });

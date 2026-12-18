@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180" role="img" aria-label="CIPHEREX logo">
+  <rect width="200" height="180" rx="28" fill="#10110e"/>
+  <path class="silver" d="M100 8 139 71 105 71 99 61 38 170 4 170Z" fill="#d9dadc"/>
+  <path class="gold" d="M106 86H142L94 170 56 170Z" fill="#ffc93c"/>
+  <path class="silver" d="M129 86H148L169 123H134L125 109Z M132 138H177L197 170H112Z" fill="#d9dadc"/>
+</svg>

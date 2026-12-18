@@ -3,14 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
+<meta name="color-scheme" content="dark light" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>CIPHEREX — File Security Toolkit</title>
+    <meta name="theme-color" content="#10110e" />
+    <meta name="application-name" content="CIPHEREX" />
+    <meta name="description" content="Privacy-first browser-based file security, encryption, archiving, metadata removal, redaction and digital signatures." />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <link rel="stylesheet" href="/src/styles/main.css" />
+    <script type="module" src="/src/main.js"></script>
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
@@ -48,8 +53,20 @@
             aria-label="Switch to light theme"
             aria-pressed="false"
             title="Switch theme"
+>
+            â˜€
+          </button>
+          <button
+            id="offline-toggle"
+            class="offline-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="offline-panel"
+            aria-label="Offline support: Offline not prepared"
+            title="Offline support"
           >
-            ☀
+            <span class="offline-indicator" aria-hidden="true"><span id="offline-badge" class="offline-badge" hidden></span></span>
+            <span id="offline-toggle-label">Offline</span>
           </button>
         </nav>
       </div>
@@ -175,6 +192,49 @@
         </div>
       </section>
     </main>
+
+    <section
+      id="offline-panel"
+      class="offline-panel"
+      role="dialog"
+      aria-labelledby="offline-title"
+      hidden
+    >
+      <div class="offline-head">
+        <div>
+          <div class="eyebrow">OFFLINE SUPPORT</div>
+          <h2 id="offline-title">CIPHEREX offline</h2>
+        </div>
+        <button id="offline-close" class="icon-button" type="button" aria-label="Close offline panel">
+          Ã—
+        </button>
+      </div>
+
+      <p id="offline-status" class="offline-status" data-state="idle">Offline not prepared</p>
+      <p id="offline-detail" class="offline-detail"></p>
+
+      <div id="offline-progress" class="offline-progress" hidden>
+        <div class="offline-progress-track">
+          <div id="offline-progress-bar" class="offline-progress-bar"></div>
+        </div>
+        <p id="offline-progress-text" class="offline-progress-text"></p>
+      </div>
+
+      <div class="offline-actions">
+        <button id="offline-enable" class="primary" type="button">Enable Full Offline Mode</button>
+        <button id="offline-retry" class="secondary" type="button" hidden>Retry preparation</button>
+        <button id="offline-apply" class="secondary" type="button" hidden>Apply update</button>
+        <button id="offline-clear" class="secondary" type="button">Clear offline cache</button>
+        <button id="offline-install" class="secondary" type="button" hidden>Install app</button>
+      </div>
+
+      <p id="offline-storage" class="offline-storage"></p>
+      <p class="offline-note">
+        Cached assets are limited to approved CIPHEREX application files. User files, passwords,
+        keys, redacted documents and processing results are never cached. Browser-managed storage
+        can be evicted or cleared by the browser or user at any time.
+      </p>
+    </section>
 
     <footer>
       <div class="container footer-inner">

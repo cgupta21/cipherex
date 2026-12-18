@@ -1,4 +1,4 @@
-# CIPHEREX (`v0.9.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v0.10.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
@@ -41,6 +41,15 @@ Privacy-first browser-based file security and protection application.
   - Verification requires the original file, detached signature, and independently trusted public key, distinguishes `VALID` / `INVALID` from malformed-input/operational errors, and downloads a plain-text report with explicit trust, identity, timestamp, and encryption limitations.
   - All 12 CIPHEREX security tools are now active (`0` unavailable).
 
+## Offline Support & PWA (Phase 10, `v0.10.0`)
+
+- Production service worker with a build-generated, revisioned manifest of approved static assets (HTML/CSS/JS, fonts, branding, crypto/hash/metadata/archive/signature/PDF workers, QPDF WASM, PDF.js CMaps/fonts/ICC/WASM, PDF-LIB).
+- Full offline mode: explicit enable, byte/file progress, cancel + retry, cache-integrity verification before readiness.
+- Cache security: only allowlisted same-origin application assets are cached; user files, passwords, keys, signatures, redacted documents, and processing outputs are never cached.
+- Safe versioned updates (no forced reload during active operations), PWA web app manifest, standard + maskable icons, install prompt via `beforeinstallprompt`.
+- See `docs/OFFLINE-ARCHITECTURE.md` and `docs/PERFORMANCE-BASELINE.md`.
+
+
 ## Quick Start & Verification Commands
 
 ```powershell
@@ -67,6 +76,13 @@ npx playwright test --project=chromium --project=firefox --project=webkit
   - `117/117` local Playwright scenarios (`39/39` Chromium, `39/39` Firefox, `39/39` WebKit in `1.1m`, `0` failures/retries; includes dedicated digital-signatures suite `4` tests/browser)
   - `30/30` production Playwright tests on `https://cipherex.pages.dev/` (`10/10` Chromium, `10/10` Firefox, `10/10` WebKit in `48.5s`, `0` failures/retries; includes production signing smoke)
   - Includes independent Node.js `ieee-p1363` bidirectional interoperability, Node decryption of CIPHEREX v1 private-key containers, empty/Unicode/binary/`50 MiB` boundary coverage, invalid vs malformed-input separation, cancellation/navigation cleanup, and zero external requests.
+
+- **Phase 10 Verification (`v0.10.0`, this session)**:
+  - `125/125` unit & integration tests (Vitest, `19` files; includes 16 new offline-cache tests).
+  - ESLint and `format:check` clean; `npm run build` succeeds; `git diff --check` clean.
+  - Playwright discovery: 129 tests across 11 files (Chromium, Firefox, WebKit), including new `offline.spec.js` and extended production-smoke offline/asset-integrity tests.
+  - Browser (Playwright) tests and live production deployment verification were prepared but not executed in this session; scheduled for CI/release verification.
+
   - Deployment verified live: `CIPHEREX v0.9.0 · 12 security tools active`, `209/209` deployed files matched local `dist/` SHA-256 byte-for-byte, all `5` `.wasm` assets served as `application/wasm`, and production CSP/security headers present.
   - `npm audit`: `0` vulnerabilities; `format:check`, `lint`, `test`, `build`, and `git diff --check` all passed.
   - Benchmarks (1/10/50 MiB browser vs Node.js), independent Node interoperability details, bundle-size deltas, and known limitations are in [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md) and [docs/DIGITAL-SIGNATURE-DESIGN.md](docs/DIGITAL-SIGNATURE-DESIGN.md).

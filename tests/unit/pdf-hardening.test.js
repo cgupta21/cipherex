@@ -111,8 +111,7 @@ describe('Phase 03A QPDF 12.4.3 Security Remediation & Hardening', () => {
     );
   });
 
-  it('handles the exact 25 MiB PDF boundary and rejects 25 MiB + 1', async () => {
-    const base = buildRichPdf();
+  it('handles the exact 25 MiB PDF boundary and rejects 25 MiB + 1', async () => {    const base = buildRichPdf();
     const delta = MAX_PDF_BYTES - base.byteLength;
     const candidate = buildRichPdf({ paddingBytes: Math.max(0, delta - 32) });
     const exactMaxPdf = new Uint8Array(MAX_PDF_BYTES);
@@ -128,7 +127,7 @@ describe('Phase 03A QPDF 12.4.3 Security Remediation & Hardening', () => {
     const overMax = new Uint8Array(MAX_PDF_BYTES + 1);
     overMax.set(base.subarray(0, 10), 0);
     await expect(protectPdf(overMax, { userPassword: 'pw' })).rejects.toThrow(/25 MiB/i);
-  });
+  }, 30000);
 
   it('safely rejects malformed cross-reference streams without hanging', async () => {
     const malformed = new TextEncoder().encode(

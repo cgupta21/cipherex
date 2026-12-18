@@ -86,9 +86,7 @@ describe('Phase 07 Batch Processing Engine', () => {
     expect(hash).toBe(createHash('sha256').update(payload).digest('hex'));
   });
 
-  it('enforces 80 MiB retained output cap, stops pending items on cancel, and retries failed without duplicating completed items', async () => {
-    const { JSDOM } = await import('jsdom');
-    const dom = new JSDOM(
+  it('enforces 80 MiB retained output cap, stops pending items on cancel, and retries failed without duplicating completed items', async () => {    const { JSDOM } = await import('jsdom');    const dom = new JSDOM(
       '<!doctype html><html><body><div id="res"></div><button id="cancel" hidden></button></body></html>',
       { url: 'https://localhost/' }
     );

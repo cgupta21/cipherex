@@ -35,6 +35,10 @@ import { formatSignatureVerificationReport } from '../signature/signature-report
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
 
+function setOperationActive(active) {
+  window.dispatchEvent(new CustomEvent('cipherex:operation', { detail: { active } }));
+}
+
 const STAGE_LABELS = Object.freeze({
   reading: 'Reading local file…',
   'loading-engine': 'Loading local QPDF WebAssembly engine…',
@@ -940,11 +944,12 @@ export function initWorkspaceView({ state, elements, announce }) {
           redactionControls.dispose();
           if (validFiles.length === 1) {
             try {
+              setOperationActive(true);
               const info = await redactionControls.loadFile(validFiles[0].fileRef);
               announce(
                 info.format === 'pdf'
                   ? `Loaded ${info.pageCount}-page PDF for permanent redaction.`
-                  : `Loaded ${info.width}×${info.height} image for permanent redaction.`
+                  : `Loaded ${info.width}Ã—${info.height} image for permanent redaction.`
               );
             } catch (err) {
               const msg = err?.userMessage || 'Failed to load file for redaction.';
@@ -952,6 +957,7 @@ export function initWorkspaceView({ state, elements, announce }) {
               announce(msg);
             } finally {
               updateActionAvailability();
+              setOperationActive(false);
             }
           }
         }
@@ -1082,6 +1088,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     async function runMetadataInspection(fileEntry) {
       const renderToken = workspaceRenderToken;
       isProcessing = true;
+      setOperationActive(true);
       updateActionAvailability();
       if (cancelBtn) cancelBtn.hidden = false;
       if (stageEl) {
@@ -1127,6 +1134,7 @@ export function initWorkspaceView({ state, elements, announce }) {
           if (stageEl) stageEl.hidden = true;
           updateActionAvailability();
         }
+        setOperationActive(false);
       }
     }
 
@@ -1463,7 +1471,7 @@ export function initWorkspaceView({ state, elements, announce }) {
       formEl.appendChild(authWrap);
     }
 
-    processBtn.onclick = async () => {
+    const handleProcessClick = async () => {
       if (!isActiveTool || !capability.available || isProcessing) {
         return;
       }
@@ -1954,6 +1962,15 @@ export function initWorkspaceView({ state, elements, announce }) {
       }
     };
 
+    processBtn.onclick = async () => {
+      setOperationActive(true);
+      try {
+        await handleProcessClick();
+      } finally {
+        setOperationActive(false);
+      }
+    };
+
     if (cancelBtn) {
       cancelBtn.onclick = () => {
         if (redactionControls) {
@@ -1961,11 +1978,13 @@ export function initWorkspaceView({ state, elements, announce }) {
         }
         if (batchControls?.isRunning()) {
           batchControls.cancelBatch();
+          setOperationActive(false);
           return;
         }
         if (activeOperationHandle) {
           activeOperationHandle.cancel();
         }
+        setOperationActive(false);
       };
     }
 

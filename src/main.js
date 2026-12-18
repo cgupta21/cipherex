@@ -7,6 +7,7 @@ import { createAnnouncer, focusMainLandmark, initMoreToolsMenu } from './ui/a11y
 import { initBrandingAnimation } from './ui/branding.js';
 import { initLandingView } from './ui/landing.js';
 import { initWorkspaceView } from './ui/workspace.js';
+import { initOfflineUI } from './ui/offline-ui.js';
 
 /**
  * Bootstrap the CIPHEREX Phase 01 application.
@@ -25,6 +26,9 @@ export function initApp() {
 
   const announce = createAnnouncer(announcerEl);
   const state = createWorkspaceState();
+  const setOperationActive = (active) =>
+    window.dispatchEvent(new CustomEvent('cipherex:operation', { detail: { active } }));
+  const offlineUI = initOfflineUI({ announce });
 
   registerGlobalErrorHandlers((safeMessage) => {
     announce(safeMessage);
@@ -68,6 +72,7 @@ export function initApp() {
   const cleanupRouter = initRouter({
     onRouteChange: ({ view, tool }) => {
       cancelActiveOperation();
+      setOperationActive(false);
       const isWorkspace = view === 'workspace' && Boolean(tool);
       landingEl.hidden = isWorkspace;
       workspaceEl.hidden = !isWorkspace;
@@ -99,7 +104,7 @@ export function initApp() {
     },
   });
 
-  return { state, cleanupRouter };
+  return { state, cleanupRouter, offlineUI };
 }
 
 if (typeof document !== 'undefined' && document.getElementById('main')) {

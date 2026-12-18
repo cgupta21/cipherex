@@ -84,3 +84,14 @@ Version: `0.9.0`
 - Cross-browser Playwright suite (`tests/e2e/digital-signatures.spec.js`, `4` tests × Chromium/Firefox/WebKit) covers key generation, fingerprinting, encrypted-container decryption, detached signing/verification, Node.js `ieee-p1363` bidirectional interoperability, empty/binary/Unicode files, exact `50 MiB` boundary, invalid vs malformed inputs, cancellation, navigation cleanup, zero external requests, and dedicated `sign.worker.js` usage.
 - Verified `256/256` combined coverage: `109/109` Vitest tests (`18` files, `4.31s`), `117/117` local Playwright tests (`39/39` each Chromium/Firefox/WebKit in `1.1m`), and `30/30` production Playwright smoke tests on `https://cipherex.pages.dev/` (`10/10` each browser in `48.5s`). Deployment verified `209/209` live asset SHA-256 matches, `5/5` `application/wasm` MIME, and production CSP/security headers. Details in [PHASE-09-REPORT.md](PHASE-09-REPORT.md) and [DIGITAL-SIGNATURE-DESIGN.md](DIGITAL-SIGNATURE-DESIGN.md).
 - No remaining Phase 01–09 tools are disabled; future roadmap work beyond v0.9.0 is not started.
+
+## Phase 10 — Offline Support and Performance Optimization (Prepared: `v0.10.0`)
+
+- Production service worker with build-generated, revisioned offline manifest (`docs/OFFLINE-ARCHITECTURE.md`).
+- App shell cached on install; opt-in full offline mode (~216 assets / ~7.66 MB) with byte/file progress, cancel + retry, integrity verification before readiness.
+- Cache security: only allowlisted same-origin static assets cached; user files, passwords, keys, signatures, redacted documents, processing outputs never cached; no IndexedDB/sessionStorage/cookies for sensitive data.
+- Safe versioned updates (buildId-keyed caches, no forced reload during active operations, previous release preserved on failure).
+- PWA: `manifest.webmanifest` (CIPHEREX, standalone, `./` scope/start URL, `#10110e` theme, standard + maskable icons), install via `beforeinstallprompt`.
+- Offline management UI: enable/re-prepare, progress, retry, update/apply, clear with confirmation, storage estimate, eviction explainer.
+- Performance baseline documented (`docs/PERFORMANCE-BASELINE.md`); heavy modules (PDF.js, QPDF WASM, PDF-LIB) remain lazy-loaded; cryptographic and security limits unchanged.
+- New unit tests (`tests/unit/offline-cache.test.js`), offline E2E spec (`tests/e2e/offline.spec.js`), and extended production smoke tests (offline readiness, deployed asset SHA-256/MIME integrity, no-sensitive-storage).
