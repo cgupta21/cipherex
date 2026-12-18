@@ -62,7 +62,14 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
-- **Phase 09 Verification (`v0.9.0`)**: see [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md) for exact test counts, independent Node.js interoperability results, browser benchmarks, and deployment verification.
+- **Phase 09 Verification (`v0.9.0`)**: **`256/256`** combined verified coverage:
+  - `109/109` unit & integration tests (Vitest, `18` files, `4.31s`)
+  - `117/117` local Playwright scenarios (`39/39` Chromium, `39/39` Firefox, `39/39` WebKit in `1.1m`, `0` failures/retries; includes dedicated digital-signatures suite `4` tests/browser)
+  - `30/30` production Playwright tests on `https://cipherex.pages.dev/` (`10/10` Chromium, `10/10` Firefox, `10/10` WebKit in `48.5s`, `0` failures/retries; includes production signing smoke)
+  - Includes independent Node.js `ieee-p1363` bidirectional interoperability, Node decryption of CIPHEREX v1 private-key containers, empty/Unicode/binary/`50 MiB` boundary coverage, invalid vs malformed-input separation, cancellation/navigation cleanup, and zero external requests.
+  - Deployment verified live: `CIPHEREX v0.9.0 · 12 security tools active`, `209/209` deployed files matched local `dist/` SHA-256 byte-for-byte, all `5` `.wasm` assets served as `application/wasm`, and production CSP/security headers present.
+  - `npm audit`: `0` vulnerabilities; `format:check`, `lint`, `test`, `build`, and `git diff --check` all passed.
+  - Benchmarks (1/10/50 MiB browser vs Node.js), independent Node interoperability details, bundle-size deltas, and known limitations are in [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md) and [docs/DIGITAL-SIGNATURE-DESIGN.md](docs/DIGITAL-SIGNATURE-DESIGN.md).
 - **Phase 08 Owner Verification (`v0.8.0`)**: **`223/223`** combined verified coverage:
   - `91/91` unit & integration tests (Vitest, `16` files)
   - `105/105` local Playwright scenarios (`35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`, `0` failures/retries)

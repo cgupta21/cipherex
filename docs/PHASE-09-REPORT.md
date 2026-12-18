@@ -89,7 +89,7 @@ Fresh production builds of baseline commit `071b419` (`v0.8.0`) and current `v0.
 
 ### Tooling Checks
 
-- `npm run format:check`: passed after formatting all modified/new files.
+- `npm run format:check`: passed (all matched files use Prettier code style).
 - `npm run lint`: passed (`0` errors/warnings).
 - `npm test`: passed (`18` files / `109` tests, `4.31s`).
 - Dedicated browser suite: `12/12` passed (Chromium `4/4`, Firefox `4/4`, WebKit `4/4`) across the targeted run and full local run.
@@ -97,6 +97,7 @@ Fresh production builds of baseline commit `071b419` (`v0.8.0`) and current `v0.
 - `npm run build`: passed (`vite build`, `221` modules, `3.08s`).
 - `npm audit`: `0` vulnerabilities.
 - `git diff --check`: passed (only CRLF working-copy notices from Git on Windows).
+- Deployment verification: `209/209` live asset SHA-256 matches, `5/5` `application/wasm` MIME, live CSP/security headers, production Playwright `30/30` (`48.5s`).
 
 ## Failures Found & Corrected
 
@@ -122,7 +123,13 @@ No production security validation was weakened. Issues found and corrected durin
 
 ## Deployment & Production Verification
 
-- Pending release push and Cloudflare deployment verification. Final live version, asset SHA-256 comparison, headers/WASM MIME checks, and production Playwright smoke results will be recorded here after deployment.
+- **Release commit**: `fb682f5e8fb08da9bc07e27f87d7832e1e301c89` (`feat: release CIPHEREX v0.9.0 with digital signatures`) pushed to `origin/main`; local `HEAD` and `origin/main` matched exactly (`fb682f5e8fb08da9bc07e27f87d7832e1e301c89`). No release tag was created.
+- **Live deployment**: `https://cipherex.pages.dev/` serves `CIPHEREX v0.9.0 · 12 security tools active` and references `assets/index-CoV2jOBT.js` + `assets/index-DXn2sBkO.css`, matching the local production build.
+- **Asset integrity**: all **`209/209`** deployed files (excluding `_headers`; `7,996,143` bytes locally) matched local `dist/` SHA-256 digests byte-for-byte (`0` mismatches, `0` fetch failures), including the new `assets/sign.worker-BeWt6P0u.js` worker.
+- **WASM MIME**: all `5/5` deployed `.wasm` assets (`assets/qpdf-core-B7LJa5Rp.wasm`, `pdfjs/wasm/{jbig2,openjpeg,qcms_bg,quickjs-eval}.wasm`) returned `200` with `Content-Type: application/wasm` (unchanged from Phase 08).
+- **Security headers**: production responses include strict CSP (`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and restrictive `Permissions-Policy` (`accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()`).
+- **Production Playwright smoke**: **`30/30` passed in `48.5s`** on `https://cipherex.pages.dev/` via `npx playwright test --config=playwright.prod.config.js --reporter=list` (`10/10` Chromium, `10/10` Firefox, `10/10` WebKit; `0` failures/retries). The new production signing smoke test generates a key pair, signs a file, verifies `VALID`/`INVALID`, and confirms zero external requests across all three browsers; all Phase 08 production redaction/PDF/metadata/encryption/archive/hash/password checks remain passing.
+- **Combined verified coverage**: **`256/256`** (`109` Vitest + `117` local Playwright + `30` production Playwright). Historical Phase 08 acceptance records (`91/91` unit, `105/105` local, `27/27` production, `223/223` combined, `208/208` deployed matches) remain preserved in [PHASE-08-REPORT.md](PHASE-08-REPORT.md).
 
 ## Known Limitations
 
