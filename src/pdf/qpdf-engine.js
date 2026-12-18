@@ -127,9 +127,10 @@ export function validatePdfPassword(password, label = 'Password') {
  * @returns {string}
  */
 export function generateSecureOwnerPassword() {
-  const random = new Uint8Array(24);
-  globalThis.crypto.getRandomValues(random);
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  // Alphabet length is 64, so `byte % 64` is unbiased for 32 random bytes.
+  const random = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(random);
   let result = '';
   for (let i = 0; i < random.length; i++) {
     result += alphabet[random[i] % alphabet.length];

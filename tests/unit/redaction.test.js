@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { deflateSync } from 'node:zlib';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_REDACTION_DPI,
@@ -13,6 +13,7 @@ import {
   normalizedRectToPixelBox,
 } from '../../src/redaction/redaction-coords.js';
 import {
+  clearPdfDocumentMetadata,
   destroyPdfJsDocument,
   inspectRedactionInput,
   redactImageToPng,
@@ -217,6 +218,18 @@ describe('Phase 08 Permanent Redaction Engine & Security Verification', () => {
       destroyPdfJsDocument({ loadingTask: { destroy: failingDestroy } })
     ).resolves.toBeUndefined();
     expect(failingDestroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears pdf-lib default Producer and timestamps from reconstructed redaction PDFs', async () => {
+    const doc = await PDFDocument.create();
+    doc.setTitle('SECRET_TITLE_SENTINEL');
+    doc.setAuthor('SECRET_AUTHOR_SENTINEL');
+    doc.addPage([200, 200]);
+    clearPdfDocumentMetadata(doc, PDFName);
+    const saved = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    expect(saved).not.toContain('SECRET_TITLE_SENTINEL');
+    expect(saved).not.toContain('SECRET_AUTHOR_SENTINEL');
+    expect(saved).not.toMatch(/\/Producer|\/CreationDate|\/ModDate|\/Info\b/);
   });
 
   it('cancels both image and PDF redaction immediately when AbortSignal is already aborted', async () => {

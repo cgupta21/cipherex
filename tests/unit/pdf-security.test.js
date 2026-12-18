@@ -4,6 +4,7 @@ import {
   MAX_PDF_BYTES,
   MAX_PDF_PASSWORD_BYTES,
   assertValidPdfHeader,
+  generateSecureOwnerPassword,
   inspectPdf,
   protectPdf,
   runQpdfCommand,
@@ -192,5 +193,13 @@ describe('Phase 03 QPDF WASM PDF Security Engine', () => {
       password: '-user-leading-dash',
     });
     expect(unlocked.pageCount).toBe(1);
+  });
+
+  it('generates a 32-character URL-safe owner password from the CSPRNG', () => {
+    const first = generateSecureOwnerPassword();
+    const second = generateSecureOwnerPassword();
+    expect(first).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(second).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(first).not.toBe(second);
   });
 });

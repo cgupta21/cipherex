@@ -16,6 +16,26 @@ function requestId() {
   return `offline-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Choose which service worker instance should receive an offline control message.
+ * APPLY_UPDATE must reach the waiting worker itself so its skipWaiting() promotes
+ * the new version rather than being ignored by the already-active worker.
+ */
+export function selectWorkerForMessage(registration, controller, type) {
+  if (type === 'APPLY_UPDATE') {
+    return (
+      registration?.waiting ??
+      registration?.active ??
+      registration?.installing ??
+      controller ??
+      null
+    );
+  }
+  return (
+    registration?.active ?? registration?.waiting ?? registration?.installing ?? controller ?? null
+  );
+}
+
 export function initOfflineUI({ announce } = {}) {
   const toggle = document.getElementById('offline-toggle');
   const panel = document.getElementById('offline-panel');
@@ -57,16 +77,28 @@ export function initOfflineUI({ announce } = {}) {
     }
   }
 
+  function postActiveState() {
+    const message = { type: 'SET_ACTIVE', active: state.activeOperation };
+    const targets = new Set([
+      state.registration?.active,
+      state.registration?.waiting,
+      navigator.serviceWorker?.controller,
+    ]);
+    for (const target of targets) {
+      if (!target) continue;
+      try {
+        target.postMessage(message);
+      } catch {
+        // Ignore workers that are transitioning or unavailable.
+      }
+    }
+  }
+
   function handleOperationEvent(event) {
     state.activeOperation = Boolean(event.detail?.active);
     setBusy(false);
     render();
-    if (navigator.serviceWorker?.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SET_ACTIVE',
-        active: state.activeOperation,
-      });
-    }
+    postActiveState();
   }
 
   function render() {
@@ -235,11 +267,11 @@ export function initOfflineUI({ announce } = {}) {
           else resolvePromise(message);
         },
       });
-      const worker =
-        state.registration?.active ??
-        state.registration?.waiting ??
-        state.registration?.installing ??
-        navigator.serviceWorker?.controller;
+      const worker = selectWorkerForMessage(
+        state.registration,
+        navigator.serviceWorker?.controller,
+        type
+      );
       if (!worker) {
         pending.delete(id);
         rejectPromise(new Error('Service worker is not ready.'));
@@ -351,12 +383,14 @@ export function initOfflineUI({ announce } = {}) {
   async function checkRegistration(registration) {
     state.registration = registration;
     if (registration.waiting) state.updateAvailable = true;
+    postActiveState();
     registration.addEventListener('updatefound', () => {
       const installing = registration.installing;
       if (!installing) return;
       installing.addEventListener('statechange', () => {
         if (installing.state === 'installed' && navigator.serviceWorker.controller) {
           state.updateAvailable = true;
+          postActiveState();
           render();
         }
       });
@@ -392,10 +426,17 @@ export function initOfflineUI({ announce } = {}) {
       return;
     }
     state.pendingReload = true;
-    send('APPLY_UPDATE').catch(() => {
-      state.pendingReload = false;
-      render();
-    });
+    send('APPLY_UPDATE')
+      .then((message) => {
+        if (message?.type === 'UPDATE_BLOCKED') {
+          state.pendingReload = false;
+          render();
+        }
+      })
+      .catch(() => {
+        state.pendingReload = false;
+        render();
+      });
   }
 
   async function clearCache() {
@@ -408,7 +449,8 @@ export function initOfflineUI({ announce } = {}) {
     );
     if (!confirmed) return;
     try {
-      await send('CLEAR_CACHE');
+      const reply = await send('CLEAR_CACHE');
+      if (reply?.type === 'CACHE_CLEAR_BLOCKED') return;
       state.pendingReload = true;
       await checkStatus();
     } catch {
@@ -504,12 +546,7 @@ export function initOfflineUI({ announce } = {}) {
     refresh: checkStatus,
     setOperationActive: (active) => {
       state.activeOperation = Boolean(active);
-      if (navigator.serviceWorker?.controller) {
-        navigator.serviceWorker.controller.postMessage({
-          type: 'SET_ACTIVE',
-          active: state.activeOperation,
-        });
-      }
+      postActiveState();
       setBusy(false);
       render();
     },

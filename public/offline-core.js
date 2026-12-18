@@ -140,8 +140,39 @@ const BINARY_MEDIA_TYPES = new Set([
   'font/ttf',
   'font/woff2',
   'application/wasm',
-  'application/manifest+json',
 ]);
+
+// Security headers that must survive SW-generated/cached asset responses.
+// Mirrors the production header policy in public/_headers.
+export const SECURITY_HEADER_ALLOWLIST = Object.freeze([
+  'content-security-policy',
+  'x-content-type-options',
+  'referrer-policy',
+  'x-frame-options',
+  'permissions-policy',
+]);
+
+/**
+ * Build validated response headers for a cached/offline asset.
+ * Only allowlisted security headers are copied from the network response;
+ * framing/type/header values are controlled by the manifest entry.
+ */
+export function buildAssetHeaders(sourceHeaders, entry) {
+  const headers = {
+    'Content-Type': entry.mime,
+    'Content-Length': String(entry.size),
+    'Cache-Control': 'no-store',
+  };
+  if (sourceHeaders && typeof sourceHeaders.get === 'function') {
+    for (const name of SECURITY_HEADER_ALLOWLIST) {
+      const value = sourceHeaders.get(name);
+      if (typeof value === 'string' && value.length > 0) {
+        headers[name] = value;
+      }
+    }
+  }
+  return headers;
+}
 
 export function mimeMatches(actual, expected) {
   const left = String(actual ?? '')
@@ -153,6 +184,9 @@ export function mimeMatches(actual, expected) {
     .trim()
     .toLowerCase();
   if (left === right) return true;
+  // Missing Content-Type is tolerated only for explicitly allowlisted binary
+  // asset types, and only after manifest identity, exact size, and SHA-256
+  // verification succeed (see prepareEntries and sw.js handleFetch).
   if (!left && BINARY_MEDIA_TYPES.has(right)) return true;
   if (right === 'text/javascript' && left === 'application/javascript') return true;
   if (right === 'application/manifest+json' && left === 'application/json') return true;
@@ -326,11 +360,7 @@ export async function prepareEntries({
     }
     const validated = new Response(buffer, {
       status: 200,
-      headers: {
-        'Content-Type': entry.mime,
-        'Content-Length': String(entry.size),
-        'Cache-Control': 'no-store',
-      },
+      headers: buildAssetHeaders(response.headers, entry),
     });
     try {
       await cache.put(absolute, validated);

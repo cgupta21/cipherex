@@ -100,6 +100,31 @@ function createCanvas(width, height) {
   return { canvas, ctx };
 }
 
+/**
+ * Remove pdf-lib's default /Info fields (Producer, timestamps) from a freshly
+ * reconstructed PDF so redacted output carries no document metadata at all.
+ * @param {object} pdfDoc pdf-lib PDFDocument
+ * @param {object} PDFName pdf-lib PDFName constructor
+ */
+export function clearPdfDocumentMetadata(pdfDoc, PDFName) {
+  const infoDict = pdfDoc.getInfoDict();
+  for (const key of [
+    'Producer',
+    'CreationDate',
+    'ModDate',
+    'Creator',
+    'Title',
+    'Author',
+    'Subject',
+    'Keywords',
+  ]) {
+    infoDict.delete(PDFName.of(key));
+  }
+  if (pdfDoc.context?.trailerInfo) {
+    pdfDoc.context.trailerInfo.Info = undefined;
+  }
+}
+
 function canvasToPngBytes(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(async (blob) => {
@@ -303,8 +328,9 @@ export async function redactPdfToImagePdf(pdfBytes, rects, options = {}) {
   let pdfDoc = null;
   let outPdf = null;
   try {
-    const { PDFDocument } = await import('pdf-lib');
+    const { PDFDocument, PDFName } = await import('pdf-lib');
     outPdf = await PDFDocument.create();
+    clearPdfDocumentMetadata(outPdf, PDFName);
     pdfDoc = await openPdfJsDocument(pdfBytes);
   } catch (err) {
     await destroyPdfJsDocument(pdfDoc);

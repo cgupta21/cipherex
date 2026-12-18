@@ -263,4 +263,20 @@ describe('Phase 07 Secure Archive Engine', () => {
     ]);
     expect(() => extractValidatedZip(partialBad)).toThrow(/CRC-32/i);
   });
+
+  it('round-trips a "__proto__" entry and rejects NFC-normalized duplicate names', () => {
+    const payload = new Uint8Array([0x2a, 0x2b, 0x2c]);
+    const { zipBytes } = createValidatedZip([{ name: '__proto__', bytes: payload }]);
+    const extracted = extractValidatedZip(zipBytes);
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0].name).toBe('__proto__');
+    expect(extracted[0].bytes).toEqual(payload);
+
+    expect(() =>
+      createValidatedZip([
+        { name: 'caf\u00e9.txt', bytes: new Uint8Array([1]) },
+        { name: 'cafe\u0301.txt', bytes: new Uint8Array([2]) },
+      ])
+    ).toThrow(/duplicate/i);
+  });
 });

@@ -14,7 +14,7 @@ Version: `0.3.0` (Phase 03 / 03A finalized)
 - **Standard**: PDF `AES-256` Revision `6` (`ISO 32000-2`, `AESv3` stream, string, and file encryption).
 - **Metadata Encryption**: Enabled by default; weaker RC4 and legacy schemes are not offered.
 - **Password Encoding Limit**: Up to `127` UTF-8 bytes per ISO 32000-2 R=6; longer passwords are rejected rather than silently truncated.
-- **Owner Password**: Optional separate owner password; if omitted, a random 32-character owner password is generated via `crypto.getRandomValues()`. Empty owner passwords are never used.
+- **Owner Password**: Optional separate owner password; if omitted, a random 32-character owner password is generated via `crypto.getRandomValues()` from 32 random bytes over a 64-character URL-safe alphabet (unbiased modulo; 192 bits). Empty owner passwords are never used. Phase 11 aligned the implementation with this documented 32-character length.
 - **File Size Limit**: `25 MiB` (`26,214,400` bytes) conservative PDF input limit.
 - **Signed PDFs**: Digitally signed PDFs (`/FT /Sig`, `/Type /Sig`, `/SigFlags`, `/ByteRange`) are detected and rejected by default because rewriting invalidates existing signatures.
 - **Processing Timeout**: Bounded `90,000 ms` worker timeout.

@@ -247,6 +247,48 @@ describe('offline cache core preparation and verification', () => {
     ).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   });
 
+  it('preserves allowlisted security headers on cached responses and drops others', async () => {
+    const m = await manifest([entry('index.html', 4), entry('assets/main.js', 10)]);
+    const cache = createFakeCache();
+    const fetchImpl = async (url) => {
+      const key = String(url)
+        .replace(/^https?:\/\/[^/]+/, '')
+        .replace(/^\//, '');
+      const asset = m.assets.find((a) => a.url === key);
+      const bytes = arrayOf(asset.size);
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'content-type': asset.mime,
+          'content-length': String(asset.size),
+          'content-security-policy': "default-src 'self'",
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'x-frame-options': 'DENY',
+          'permissions-policy': 'camera=()',
+          'x-unlisted-header': 'must-not-be-cached',
+        },
+      });
+    };
+    await prepareEntries({
+      manifest: m,
+      entries: m.assets,
+      cacheName: 'cipherex-full-build-abcdef01',
+      baseUrl: 'http://localhost/',
+      fetchImpl,
+      cachesImpl: cache,
+    });
+
+    const cached = await cache.match('http://localhost/index.html');
+    expect(cached.headers.get('content-security-policy')).toBe("default-src 'self'");
+    expect(cached.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(cached.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(cached.headers.get('x-frame-options')).toBe('DENY');
+    expect(cached.headers.get('permissions-policy')).toBe('camera=()');
+    expect(cached.headers.get('x-unlisted-header')).toBeNull();
+    expect(cached.headers.get('content-type')).toBe('text/javascript');
+  });
+
   it('verifies complete cache as complete', async () => {
     const m = await manifest([entry('index.html', 4)], [entry('index.html', 4)]);
     const cache = createFakeCache();
@@ -344,6 +386,8 @@ describe('offline cache core utilities', () => {
     expect(mimeMatches('', 'application/x-font-type1')).toBe(true);
     expect(mimeMatches('', 'application/wasm')).toBe(true);
     expect(mimeMatches('', 'text/html')).toBe(false);
+    expect(mimeMatches('', 'application/manifest+json')).toBe(false);
+    expect(mimeMatches('application/json', 'application/manifest+json')).toBe(true);
     expect(mimeMatches('application/vnd.iccprofile', 'application/octet-stream')).toBe(false);
   });
 });

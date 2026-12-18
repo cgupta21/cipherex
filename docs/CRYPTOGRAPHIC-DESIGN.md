@@ -1,6 +1,6 @@
 # CIPHEREX Cryptographic Design (Phase 02)
 
-Version: `0.1.0`
+Version: `0.1.0` (format version), audited in `0.11.0` (Phase 11; no cryptographic or container-format changes)
 
 ## Primitives (Native Web Crypto API Only)
 

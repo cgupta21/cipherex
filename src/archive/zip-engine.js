@@ -204,7 +204,7 @@ export function inspectAndValidateZipStructure(zipBytes) {
     const nameBytes = zipBytes.subarray(cursor + 46, cursor + 46 + nameLen);
     const rawName = textDecoder.decode(nameBytes);
     validateFlatArchiveFilename(rawName);
-    const norm = rawName.toLowerCase();
+    const norm = rawName.normalize('NFC').toLowerCase();
     if (seenNormalized.has(norm)) {
       throw createAppError(
         'DUPLICATE_ENTRY',
@@ -314,12 +314,14 @@ export function createValidatedZip(entries) {
   }
 
   const seenNormalized = new Set();
-  const zipMap = {};
+  // Null-prototype map prevents names such as "__proto__" from mutating the
+  // prototype chain and being silently dropped by fflate.
+  const zipMap = Object.create(null);
   let totalRawBytes = 0;
 
   for (const entry of entries) {
     const name = validateFlatArchiveFilename(entry?.name);
-    const norm = name.toLowerCase();
+    const norm = name.normalize('NFC').toLowerCase();
     if (seenNormalized.has(norm)) {
       throw createAppError(
         'DUPLICATE_ENTRY',

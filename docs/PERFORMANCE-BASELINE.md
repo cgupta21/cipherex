@@ -1,4 +1,4 @@
-# CIPHEREX Performance Baseline (v0.10.0)
+﻿# CIPHEREX Performance Baseline (v0.11.0)
 
 ## Measurement environment and methodology
 
@@ -20,13 +20,24 @@
 
 - Main JavaScript: **164,898 bytes raw / 53.22 kB gzip**.
 - Main CSS: **20,371 bytes raw / 4.99 kB gzip**.
-- Startup requests: **3** (index.html, JS, CSS) — service worker registered after load, no extra startup request.
+- Startup requests: **3** (index.html, JS, CSS) - service worker registered after load, no extra startup request.
 - Full offline cache: **216 assets / 8,032,816 bytes (~7.66 MB)**; app shell: **7 assets**.
 - Offline manifest: `dist/offline-manifest.json`, buildId `58799cebbdba0008`.
 
+## v0.11.0 (Phase 11 security hardening)
+
+- Main JavaScript: **165,346 bytes raw / 53.48 kB gzip** (`index-DOknBItk.js`).
+- Main CSS: **20,371 bytes raw / 4.99 kB gzip** (`index-C2PGWTqQ.css`).
+- Startup requests: **3** (index.html, JS, CSS); service worker registers after load with no additional startup request.
+- DOMContentLoaded: **99 ms**; load event: **100 ms**; FCP: **132 ms**; LCP: **132 ms**.
+- Total initial transfer (performance resource timing): **~59.1 kB** including document, JS, and CSS.
+- Full offline cache: **216 assets / 8,034,415 bytes (~7.66 MiB)**; app shell: **7 assets**.
+- Offline manifest: `dist/offline-manifest.json`, buildId `329ec91329079d8e` (local build; deployed build may differ by minor build-environment normalization and is verified independently by production smoke tests).
+- Phase 11 deltas vs v0.10.0: main JS **+448 bytes raw (+0.26 kB gzip)** from offline update-handoff/active-client/header handling; CSS unchanged; offline manifest **+1,599 bytes** from updated service-worker/offline-core/app-shell assets. No new dependencies.
+
 ## Changes affecting bundle size
 
-The v0.10.0 main JS grew by ~10.3 KB raw (~3 KB gzip) primarily from the added offline UI module (`src/ui/offline-ui.js`) and inline offline panel markup/styles. The service worker (`public/sw.js`) and offline core (`public/offline-core.js`) are separate assets loaded by the SW after registration, not part of the startup JS.
+The v0.10.0 main JS grew by ~10.3 KB raw (~3 KB gzip) primarily from the added offline UI module (`src/ui/offline-ui.js`) and inline offline panel markup/styles. The v0.11.0 change is limited to security hardening in the existing offline UI, service worker, offline core, ZIP/PDF/redaction engines, and tests. The service worker (`public/sw.js`) and offline core (`public/offline-core.js`) are separate assets loaded by the SW after registration, not part of the startup JS.
 
 ## Lazy-loading assessment
 
@@ -46,14 +57,14 @@ No guaranteed JavaScript memory erasure is claimed.
 
 ## Before/After summary
 
-| Metric                | v0.9.0 baseline | v0.10.0                             |
-| --------------------- | --------------- | ----------------------------------- |
-| Main JS raw           | 154,551 B       | 164,898 B                          |
-| Main JS gzip          | ~50.22 kB       | 53.22 kB                           |
-| Main CSS raw          | 17,830 B        | 20,371 B                           |
-| Startup requests      | 3               | 3                                  |
-| DOMContentLoaded      | ~190 ms         | ~190 ms (unchanged)                |
-| Full offline cache    | N/A             | 216 files / ~7.66 MB               |
-| PWA / offline support | none            | service worker + manifest + install |
+| Metric                | v0.9.0 baseline | v0.10.0                             | v0.11.0                        |
+| --------------------- | --------------- | ----------------------------------- | ------------------------------ |
+| Main JS raw           | 154,551 B       | 164,898 B                           | 165,346 B                      |
+| Main JS gzip          | ~50.22 kB       | 53.22 kB                            | 53.48 kB                       |
+| Main CSS raw          | 17,830 B        | 20,371 B                            | 20,371 B                       |
+| Startup requests      | 3               | 3                                   | 3                              |
+| DOMContentLoaded      | ~190 ms         | ~190 ms (unchanged)                 | 99 ms (local run)              |
+| Full offline cache    | N/A             | 216 files / ~7.66 MB                | 216 files / 8,034,415 B        |
+| PWA / offline support | none            | service worker + manifest + install | unchanged + security hardening |
 
 Cryptographic parameters (PBKDF2 iterations, algorithms, file validation, archive safeguards, redaction verification) were not weakened for performance.

@@ -1,7 +1,8 @@
-/* global self,caches,URL,Response,fetch,crypto,AbortController,navigator */
+/* global self,caches,URL,Response,fetch,AbortController,navigator */
 
 import {
   OfflineError,
+  buildAssetHeaders,
   clearOfflineCaches,
   findManifestEntry,
   findShellEntry,
@@ -11,6 +12,7 @@ import {
   normalizeManifest,
   prepareEntries,
   readState,
+  sha256Hex,
   verifyEntries,
   writeState,
 } from './offline-core.js';
@@ -20,8 +22,18 @@ const FULL_PREFIX = 'cipherex-full-';
 
 let manifestCache = null;
 let activePreparation = null;
-let activeOperation = false;
+const activeClients = new Set();
 const cachedUrls = new Set();
+
+function hasActiveOperation() {
+  return activeClients.size > 0;
+}
+
+function isVersionedCacheName(name) {
+  return (
+    typeof name === 'string' && (name.startsWith(SHELL_PREFIX) || name.startsWith(FULL_PREFIX))
+  );
+}
 
 async function refreshCachedUrls() {
   cachedUrls.clear();
@@ -33,7 +45,18 @@ async function refreshCachedUrls() {
   }
   const names = new Set([cacheNames(manifest).shell]);
   const state = await readState();
-  if (state?.fullCache) names.add(state.fullCache);
+  if (state?.buildId === manifest.buildId && state?.fullCache) names.add(state.fullCache);
+  if (Array.isArray(state?.retainedCaches)) {
+    for (const name of state.retainedCaches) {
+      if (
+        isVersionedCacheName(name) &&
+        name !== cacheNames(manifest).shell &&
+        name !== cacheNames(manifest).full
+      ) {
+        names.add(name);
+      }
+    }
+  }
   await Promise.all(
     [...names].map(async (name) => {
       try {
@@ -100,9 +123,6 @@ async function matchAsset(manifest, absoluteUrl) {
     names.push(state.fullCache);
   }
   names.push(cacheNames(manifest).shell);
-  if (state?.buildId === manifest.buildId && state?.fullCache && !names.includes(state.fullCache)) {
-    names.push(state.fullCache);
-  }
   for (const name of [...new Set(names)]) {
     try {
       const cache = await caches.open(name);
@@ -110,6 +130,25 @@ async function matchAsset(manifest, absoluteUrl) {
       if (response) return response;
     } catch {
       // Ignore unreadable caches and try the next candidate.
+    }
+  }
+  return null;
+}
+
+// Serve previous-build allowlisted assets from retained caches so tabs that
+// were open before an update keep working while their replacement loads.
+async function matchRetainedAsset(manifest, absoluteUrl) {
+  const state = await readState();
+  if (!state || !Array.isArray(state.retainedCaches)) return null;
+  const current = cacheNames(manifest);
+  for (const name of state.retainedCaches) {
+    if (!isVersionedCacheName(name) || name === current.shell || name === current.full) continue;
+    try {
+      const cache = await caches.open(name);
+      const response = await cache.match(absoluteUrl);
+      if (response) return response;
+    } catch {
+      // Ignore unreadable retained caches.
     }
   }
   return null;
@@ -249,7 +288,7 @@ async function handleStatus(source, data) {
       incomplete,
       storage,
       offline,
-      activeOperation,
+      activeOperation: hasActiveOperation(),
     });
   } catch (error) {
     const code = error instanceof OfflineError ? error.code : 'STATUS_FAILED';
@@ -263,7 +302,7 @@ async function handleStatus(source, data) {
 }
 
 async function handleClear(source, data) {
-  if (activeOperation) {
+  if (hasActiveOperation()) {
     source?.postMessage({ type: 'CACHE_CLEAR_BLOCKED', requestId: data.requestId });
     return;
   }
@@ -296,20 +335,8 @@ self.addEventListener('install', (event) => {
         cacheName: names.shell,
         baseUrl: self.location.href,
       });
-      const state = await readState();
-      const fullReady = state?.buildId === manifest.buildId && Boolean(state?.fullReady);
-      await writeState({
-        ...(state ?? {}),
-        version: manifest.version,
-        buildId: manifest.buildId,
-        shellReady: true,
-        shellCache: names.shell,
-        fullReady,
-        fullCache: fullReady ? state.fullCache : null,
-        lastError: null,
-        updatedAt: Date.now(),
-      });
-      await refreshCachedUrls();
+      // State is promoted on activation so the active previous-build worker
+      // and any open tabs keep their current-build state until handoff.
     })()
   );
 });
@@ -323,23 +350,74 @@ self.addEventListener('activate', (event) => {
       } catch {
         manifest = null;
       }
-      const state = manifest ? await readState() : null;
-      if (manifest && state?.pendingApply) {
+      const state = await readState();
+      if (manifest) {
         const names = cacheNames(manifest);
         const keys = await caches.keys();
-        await Promise.all(
-          keys
-            .filter(
-              (key) =>
-                key !== 'cipherex-meta' &&
-                key !== names.shell &&
-                key !== names.full &&
-                (key.startsWith(SHELL_PREFIX) || key.startsWith(FULL_PREFIX))
-            )
-            .map((key) => caches.delete(key))
-        );
-        await self.clients.claim();
-        await writeState({ ...(state ?? {}), pendingApply: false });
+        const priorBuildId = typeof state?.buildId === 'string' ? state.buildId : null;
+        const retained = new Set();
+        if (priorBuildId && priorBuildId !== manifest.buildId) {
+          const candidates = [
+            state?.shellCache,
+            state?.fullCache,
+            `${SHELL_PREFIX}${priorBuildId}`,
+            `${FULL_PREFIX}${priorBuildId}`,
+          ];
+          for (const name of candidates) {
+            if (
+              isVersionedCacheName(name) &&
+              name !== names.shell &&
+              name !== names.full &&
+              keys.includes(name)
+            ) {
+              retained.add(name);
+            }
+          }
+        } else if (priorBuildId === manifest.buildId && Array.isArray(state?.retainedCaches)) {
+          for (const name of state.retainedCaches) {
+            if (
+              isVersionedCacheName(name) &&
+              name !== names.shell &&
+              name !== names.full &&
+              keys.includes(name)
+            ) {
+              retained.add(name);
+            }
+          }
+        } else if (!priorBuildId) {
+          for (const key of keys) {
+            if (isVersionedCacheName(key) && key !== names.shell && key !== names.full) {
+              retained.add(key);
+            }
+          }
+        }
+        const sameBuild = priorBuildId === manifest.buildId;
+        const fullReady = Boolean(sameBuild && state?.fullReady && state?.fullCache === names.full);
+        if (state?.pendingApply) {
+          const obsolete = keys.filter(
+            (key) =>
+              isVersionedCacheName(key) &&
+              key !== names.shell &&
+              key !== names.full &&
+              !retained.has(key)
+          );
+          await Promise.all(obsolete.map((key) => caches.delete(key)));
+          await self.clients.claim();
+        }
+        const nextState = {
+          ...(state ?? {}),
+          version: manifest.version,
+          buildId: manifest.buildId,
+          shellReady: true,
+          shellCache: names.shell,
+          fullReady,
+          fullCache: fullReady ? state.fullCache : null,
+          retainedCaches: [...retained],
+          lastError: sameBuild ? (state?.lastError ?? null) : null,
+          updatedAt: Date.now(),
+        };
+        if (state?.pendingApply) nextState.pendingApply = false;
+        await writeState(nextState);
       }
       const clients = await self.clients.matchAll({ type: 'window' });
       await refreshCachedUrls();
@@ -351,20 +429,23 @@ self.addEventListener('activate', (event) => {
 });
 
 async function applyUpdate(source, data) {
-  if (activeOperation) {
+  if (hasActiveOperation()) {
     source?.postMessage({ type: 'UPDATE_BLOCKED', requestId: data.requestId });
     return;
   }
   const current = await readState();
   await writeState({ ...(current ?? {}), pendingApply: true });
   self.skipWaiting();
+  source?.postMessage({ type: 'UPDATE_ACCEPTED', requestId: data.requestId });
 }
 
 self.addEventListener('message', (event) => {
   const data = event.data ?? {};
   const source = event.source;
   if (data.type === 'SET_ACTIVE') {
-    activeOperation = Boolean(data.active);
+    const clientKey = source?.id ?? 'anonymous-client';
+    if (data.active) activeClients.add(clientKey);
+    else activeClients.delete(clientKey);
     return;
   }
   if (data.type === 'GET_STATUS') {
@@ -460,31 +541,27 @@ async function handleFetch(request, url) {
       if (!mimeMatchesForFetch(contentType, entry.mime)) return offlineResponse();
       const buffer = new Uint8Array(await response.arrayBuffer());
       if (buffer.byteLength !== entry.size) return offlineResponse();
-      try {
-        const hash = await crypto.subtle.digest('SHA-256', buffer);
-        const digest = Array.from(new Uint8Array(hash))
-          .map((byte) => byte.toString(16).padStart(2, '0'))
-          .join('');
-        if (digest !== entry.sha256) return offlineResponse();
-      } catch {
-        // Hash validation failed (e.g., Web Crypto unavailable in SW) — skip hash check
-      }
+      // Fail closed: any Web Crypto/hash error returns the offline error
+      // response rather than accepting an unverified asset.
+      const digest = await sha256Hex(buffer);
+      if (digest !== entry.sha256) return offlineResponse();
       const state = await readState();
       const cacheName =
         state?.buildId === manifest.buildId && state?.fullReady && state?.fullCache
           ? state.fullCache
           : cacheNames(manifest).shell;
       const cache = await caches.open(cacheName);
-      const headers = {
-        'Content-Type': entry.mime,
-        'Content-Length': String(entry.size),
-        'Cache-Control': 'no-store',
-      };
+      const headers = buildAssetHeaders(response.headers, entry);
       await cache.put(url.href, new Response(buffer, { status: 200, headers }));
       return new Response(buffer, { status: 200, headers });
     } catch {
       return offlineResponse();
     }
+  }
+
+  if (request.mode !== 'navigate') {
+    const retained = await matchRetainedAsset(manifest, url.href);
+    if (retained) return retained;
   }
 
   if (request.mode === 'navigate') {

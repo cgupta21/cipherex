@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.9.0`
+Version: `0.11.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -85,7 +85,7 @@ Version: `0.9.0`
 - Verified `256/256` combined coverage: `109/109` Vitest tests (`18` files, `4.31s`), `117/117` local Playwright tests (`39/39` each Chromium/Firefox/WebKit in `1.1m`), and `30/30` production Playwright smoke tests on `https://cipherex.pages.dev/` (`10/10` each browser in `48.5s`). Deployment verified `209/209` live asset SHA-256 matches, `5/5` `application/wasm` MIME, and production CSP/security headers. Details in [PHASE-09-REPORT.md](PHASE-09-REPORT.md) and [DIGITAL-SIGNATURE-DESIGN.md](DIGITAL-SIGNATURE-DESIGN.md).
 - No remaining Phase 01–09 tools are disabled; future roadmap work beyond v0.9.0 is not started.
 
-## Phase 10 — Offline Support and Performance Optimization (Prepared: `v0.10.0`)
+## Phase 10 - Offline Support and Performance Optimization (Released: `v0.10.0`)
 
 - Production service worker with build-generated, revisioned offline manifest (`docs/OFFLINE-ARCHITECTURE.md`).
 - App shell cached on install; opt-in full offline mode (~216 assets / ~7.66 MB) with byte/file progress, cancel + retry, integrity verification before readiness.
@@ -95,3 +95,14 @@ Version: `0.9.0`
 - Offline management UI: enable/re-prepare, progress, retry, update/apply, clear with confirmation, storage estimate, eviction explainer.
 - Performance baseline documented (`docs/PERFORMANCE-BASELINE.md`); heavy modules (PDF.js, QPDF WASM, PDF-LIB) remain lazy-loaded; cryptographic and security limits unchanged.
 - New unit tests (`tests/unit/offline-cache.test.js`), offline E2E spec (`tests/e2e/offline.spec.js`), and extended production smoke tests (offline readiness, deployed asset SHA-256/MIME integrity, no-sensitive-storage).
+- Released `v0.10.0` with `127/127` unit tests, `129/129` local browser tests, and `36/36` production smoke tests on buildId `82ade97ff11d0d1e`.
+
+## Phase 11 - Security Audit and Hardening (Released: `v0.11.0`)
+
+- Comprehensive AI-assisted internal security audit across v1 container crypto, ECDSA P-256 signatures, permanent redaction, PDF/WASM, ZIP/archive/batch, password/hash, service worker/offline security, frontend XSS/DOM, privacy/storage, dependencies/supply chain, and production headers/assets.
+- Confirmed and fixed 9 defects (4 Medium, 5 Low) with regression tests; 2 informational documentation/hygiene items fixed; 0 Critical/High confirmed. Details in [SECURITY-AUDIT-REPORT.md](SECURITY-AUDIT-REPORT.md), [SECURITY-FINDINGS.md](SECURITY-FINDINGS.md), and [PHASE-11-REPORT.md](PHASE-11-REPORT.md); disclosure process in [SECURITY.md](../SECURITY.md).
+- Service worker: fail-closed SHA-256 verification; allowlisted security-header preservation on cached/offline responses; narrowed binary empty-MIME policy; per-client active-operation tracking; waiting-worker update handoff with acknowledgement; previous-build cache retention for open tabs with pruning of older caches.
+- ZIP: null-prototype entry map (`__proto__` safe) and Unicode NFC duplicate collision checks. PDF: generated owner password now 32 characters. Redaction: reconstructed PDFs clear pdf-lib default `/Info` metadata.
+- No encrypted-file format change, cryptographic/KDF change, dependency version change, CSP broadening, validation removal, or test disablement.
+- Verified: `138/138` Vitest (`20` files), `129/129` local Playwright (Chromium/Firefox/WebKit), `36/36` production smoke, `303/303` combined coverage, full `npm audit` `0` vulnerabilities, ESLint/Prettier/build/`git diff --check` clean, and live deployment/offline verification recorded in [PHASE-11-REPORT.md](PHASE-11-REPORT.md).
+- Future Phase 12 work is not started; no release tags created.
