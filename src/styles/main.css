@@ -1397,3 +1397,84 @@ footer {
     flex-wrap: wrap;
   }
 }
+
+.signature-workspace {
+  display: grid;
+  gap: 4px;
+}
+
+.sign-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sign-disclosure {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sign-disclosure strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.sign-disclosure ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.sign-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.sign-upload {
+  min-width: 0;
+}
+
+.sign-upload .drop {
+  margin-top: 0;
+}
+
+.sign-upload .field-hint {
+  margin-top: 4px;
+}
+
+.sign-key-info {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.sign-key-info .digest-hex[data-state='empty'],
+.sign-key-info .digest-hex[data-state='inspecting'] {
+  color: var(--muted);
+}
+
+.sign-result-warnings {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sign-result-warnings p {
+  margin: 0;
+}

@@ -103,3 +103,8 @@ During initial owner verification, all six redaction browser tests (Chromium/Fir
 - Digital Signatures (`sign`) remains disabled/`UNAVAILABLE` (Phase 09 not started).
 - No release tags were created.
 - Temporary diagnostic scripts and debug logging used during root-cause isolation were removed; `dist/` is regenerated and ignored by Git.
+
+## Post-Phase-08 Note (Phase 09 / `v0.9.0`)
+
+- This report preserves the historical Phase 08 acceptance records for `v0.8.0` (`91/91` Vitest, `105/105` local Playwright, `27/27` production Playwright, `223/223` combined, `208/208` deployed asset SHA-256 matches, `11` active tools / `1` disabled tool).
+- In `v0.9.0`, Phase 09 activates the final tool, **Digital Signatures** (`#tool/sign`), bringing CIPHEREX to **12 active tools / 0 unavailable** without changing Phase 08 redaction functionality or weakening any Phase 08 checks. See [PHASE-09-REPORT.md](PHASE-09-REPORT.md) for current verification evidence.

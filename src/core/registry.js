@@ -51,6 +51,15 @@ export const BATCH_FILE_LIMITS = Object.freeze({
   acceptMimeTypes: null,
 });
 
+export const SIGNING_FILE_LIMITS = Object.freeze({
+  maxFiles: 1,
+  minFileSizeBytes: 0, // Empty (0 B) files have valid detached ECDSA signatures
+  maxFileSizeBytes: 50 * 1024 * 1024, // 50 MiB Phase 09 signing limit
+  maxTotalBytes: 50 * 1024 * 1024,
+  acceptExtensions: null,
+  acceptMimeTypes: null,
+});
+
 export const REDACT_FILE_LIMITS = Object.freeze({
   maxFiles: 1,
   minFileSizeBytes: 1,
@@ -277,24 +286,25 @@ export const TOOLS = Object.freeze([
     title: 'Digital Signatures',
     category: 'Verify',
     icon: 'sign',
-    description: 'Sign a file or verify a supported signature.',
-    actionLabel: 'Continue',
+    description:
+      'Generate ECDSA P-256 keys, sign files with detached signatures, and verify locally.',
+    actionLabel: 'Generate key pair',
     requiresFile: true,
-    engineStatus: 'unavailable',
-    workerReady: false,
-    fileLimits: DEFAULT_FILE_LIMITS,
+    engineStatus: 'ready',
+    workerReady: true,
+    fileLimits: SIGNING_FILE_LIMITS,
     fields: [
       {
         id: 'operation',
         label: 'Operation',
         type: 'select',
-        options: ['Sign file', 'Verify signature'],
+        options: ['Generate key pair', 'Sign file', 'Verify signature'],
       },
       {
         id: 'scheme',
         label: 'Signing scheme',
         type: 'select',
-        options: ['Pending security design'],
+        options: ['ECDSA P-256 / SHA-256 · detached IEEE P1363 (.sig)'],
       },
     ],
   },

@@ -82,7 +82,12 @@ describe('Security Guards & Worker Boundary', () => {
     const ctx = checkCryptoContext();
     expect(typeof ctx.secureContext).toBe('boolean');
 
-    const unavailableTool = getToolById('sign');
+    // All 12 tools are active in Phase 09; construct an unavailable tool to verify the guard.
+    const unavailableTool = {
+      ...getToolById('sign'),
+      engineStatus: 'unavailable',
+      workerReady: false,
+    };
     const capability = getEngineCapability(unavailableTool);
     expect(capability.available).toBe(false);
 

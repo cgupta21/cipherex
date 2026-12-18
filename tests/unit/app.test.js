@@ -69,21 +69,8 @@ describe('CIPHEREX Phase 01 App', () => {
     cleanupRouter();
   });
 
-  it('routes to all 12 workspaces with 11 active tools and 1 unavailable tool', () => {
+  it('routes to all 12 workspaces with all 12 active tools', () => {
     const { cleanupRouter } = initApp();
-    const activeIds = new Set([
-      'encrypt',
-      'decrypt',
-      'pdf-protect',
-      'pdf-unlock',
-      'metadata',
-      'hash',
-      'integrity',
-      'password',
-      'archive',
-      'batch',
-      'redact',
-    ]);
 
     for (const tool of TOOLS) {
       window.location.hash = `#tool/${tool.id}`;
@@ -92,35 +79,34 @@ describe('CIPHEREX Phase 01 App', () => {
       expect(document.getElementById('landing').hidden).toBe(true);
       expect(document.getElementById('workspace').hidden).toBe(false);
       expect(document.getElementById('work-title').textContent).toBe(tool.title);
+      expect(document.getElementById('work-status').textContent).toBe('ACTIVE');
 
       const processBtn = document.getElementById('process');
       expect(processBtn.disabled).toBe(tool.id !== 'password');
       expect(processBtn.textContent).toBe(tool.actionLabel);
 
-      if (activeIds.has(tool.id)) {
-        expect(document.getElementById('work-status').textContent).toBe('ACTIVE');
-        if (
-          tool.id !== 'metadata' &&
-          tool.id !== 'hash' &&
-          tool.id !== 'integrity' &&
-          tool.id !== 'password' &&
-          tool.id !== 'batch' &&
-          tool.id !== 'redact'
-        ) {
-          const pwInputs = document.querySelectorAll('#work-form input[type="password"]');
-          expect(pwInputs.length).toBeGreaterThan(0);
-          for (const pw of pwInputs) {
-            expect(pw.disabled).toBe(false);
-          }
+      if (
+        tool.id !== 'metadata' &&
+        tool.id !== 'hash' &&
+        tool.id !== 'integrity' &&
+        tool.id !== 'password' &&
+        tool.id !== 'batch' &&
+        tool.id !== 'redact'
+      ) {
+        const pwInputs = document.querySelectorAll('#work-form input[type="password"]');
+        expect(pwInputs.length).toBeGreaterThan(0);
+        for (const pw of pwInputs) {
+          expect(pw.disabled).toBe(false);
         }
-      } else {
-        expect(document.getElementById('work-status').textContent).toBe('UNAVAILABLE');
-        const disabledControls = document.querySelectorAll(
-          '#work-form input:not([type="file"]), #work-form select'
-        );
-        for (const control of disabledControls) {
-          expect(control.disabled).toBe(true);
-        }
+      }
+
+      if (tool.id === 'sign') {
+        expect(document.getElementById('sign-mode-keygen').disabled).toBe(false);
+        expect(document.getElementById('sign-mode-sign').disabled).toBe(false);
+        expect(document.getElementById('sign-mode-verify').disabled).toBe(false);
+        expect(document.getElementById('sign-panel-keygen').hidden).toBe(false);
+        expect(document.getElementById('sign-panel-sign').hidden).toBe(true);
+        expect(document.getElementById('sign-panel-verify').hidden).toBe(true);
       }
     }
 

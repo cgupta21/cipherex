@@ -54,9 +54,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     expect(externalRequests).toEqual([]);
   });
 
-  test('navigates all 12 workspaces with 11 active tools and 1 unavailable tool', async ({
-    page,
-  }) => {
+  test('navigates all 12 workspaces with all 12 active tools', async ({ page }) => {
     const activeIds = new Set([
       'encrypt',
       'decrypt',
@@ -67,6 +65,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
       'integrity',
       'password',
       'archive',
+      'sign',
       'batch',
       'redact',
     ]);
@@ -112,6 +111,15 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
           await expect(page.locator('#batch-operation')).toBeEnabled();
           await expect(page.locator('#file-picker')).toBeEnabled();
           await expect(page.locator('#batch-progress')).toContainText('Queue: 0 files');
+        } else if (id === 'sign') {
+          await expect(page.locator('#sign-mode-keygen')).toBeEnabled();
+          await expect(page.locator('#sign-mode-sign')).toBeEnabled();
+          await expect(page.locator('#sign-mode-verify')).toBeEnabled();
+          await expect(page.locator('#sign-panel-keygen')).toBeVisible();
+          await expect(page.locator('#sign-panel-sign')).toBeHidden();
+          await expect(page.locator('#sign-panel-verify')).toBeHidden();
+          await expect(page.locator('#field-sign-keygen-password')).toBeEnabled();
+          await expect(page.locator('#field-sign-keygen-confirm-password')).toBeEnabled();
         } else if (id === 'redact') {
           await expect(page.locator('#file-picker')).toBeEnabled();
           await expect(page.locator('#redact-editor')).toBeHidden();

@@ -25,6 +25,12 @@ import { createPasswordGeneratorControls } from './password-workspace.js';
 import { createArchiveWorkspaceControls } from './archive-workspace.js';
 import { createBatchWorkspaceControls } from './batch-workspace.js';
 import { createRedactionWorkspaceControls } from './redaction-workspace.js';
+import { buildSignatureFilename, createSignatureWorkspaceControls } from './signature-workspace.js';
+import {
+  ENCRYPTED_PRIVATE_KEY_FILENAME,
+  PUBLIC_KEY_FILENAME,
+} from '../signature/signature-constants.js';
+import { formatSignatureVerificationReport } from '../signature/signature-report.js';
 
 const MAX_PDF_PASSWORD_BYTES = 127;
 const textEncoder = new TextEncoder();
@@ -45,6 +51,16 @@ const STAGE_LABELS = Object.freeze({
   'extracting-zip': 'Validating and extracting ZIP entries…',
   verifying: 'Verifying output structure and integrity…',
   packaging: 'Preparing local download…',
+  'generating-key': 'Generating ECDSA P-256 key pair locally…',
+  'exporting-key': 'Exporting key material locally…',
+  'reading-key': 'Reading key file locally…',
+  'decrypting-key':
+    'Decrypting private key and deriving key (PBKDF2-HMAC-SHA-256, 600,000 iterations)…',
+  signing: 'Signing exact original file bytes (ECDSA P-256 / SHA-256)…',
+  'importing-key': 'Validating and importing ECDSA P-256 public key…',
+  'inspecting-key': 'Inspecting public key and computing SHA-256 fingerprint…',
+  'reading-signature': 'Reading detached signature…',
+  'verifying-signature': 'Verifying detached ECDSA signature (P-256 / SHA-256)…',
 });
 
 const ACTIVE_TOOL_IDS = new Set([
@@ -57,6 +73,7 @@ const ACTIVE_TOOL_IDS = new Set([
   'integrity',
   'password',
   'archive',
+  'sign',
   'batch',
   'redact',
 ]);
@@ -98,10 +115,17 @@ export function initWorkspaceView({ state, elements, announce }) {
   } = elements;
 
   let activeDownloadUrl = null;
+  const trackedDownloadUrls = [];
   let activeOperationHandle = null;
   let activeDisposeFn = null;
   let isProcessing = false;
   let workspaceRenderToken = 0;
+
+  function createTrackedObjectUrl(blob) {
+    const url = URL.createObjectURL(blob);
+    trackedDownloadUrls.push(url);
+    return url;
+  }
 
   function revokeActiveDownloadUrl() {
     if (activeDownloadUrl) {
@@ -111,6 +135,14 @@ export function initWorkspaceView({ state, elements, announce }) {
         // Ignore revocation errors.
       }
       activeDownloadUrl = null;
+    }
+    while (trackedDownloadUrls.length > 0) {
+      const url = trackedDownloadUrls.pop();
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore revocation errors.
+      }
     }
   }
 
@@ -124,6 +156,7 @@ export function initWorkspaceView({ state, elements, announce }) {
       resultEl.replaceChildren();
       resultEl.className = 'work-result';
       resultEl.removeAttribute('role');
+      resultEl.removeAttribute('data-verdict');
       resultEl.hidden = true;
     }
   }
@@ -403,6 +436,18 @@ export function initWorkspaceView({ state, elements, announce }) {
       return;
     }
 
+    if (tool.id === 'sign') {
+      noticeEl.append(
+        createSafeElement('strong', {
+          text: 'Client-side digital signatures via native Web Crypto (ECDSA P-256 / SHA-256, detached IEEE P1363).',
+        }),
+        document.createTextNode(
+          ' Key generation, signing, and verification run locally in a dedicated signing worker. Signatures prove integrity and possession of a private key—not identity, timestamps, certificates, or encryption; trust public keys only after confirming their fingerprints through an independent channel.'
+        )
+      );
+      return;
+    }
+
     noticeEl.append(
       createSafeElement('strong', { text: 'Security engine unavailable.' }),
       document.createTextNode(' This workspace is a UI foundation and does not process files yet.')
@@ -416,6 +461,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     revokeActiveDownloadUrl();
     resultEl.replaceChildren();
     resultEl.className = 'work-result work-result-error';
+    resultEl.removeAttribute('data-verdict');
     resultEl.setAttribute('role', 'alert');
     resultEl.append(
       createSafeElement('strong', { text: 'Operation failed' }),
@@ -579,6 +625,169 @@ export function initWorkspaceView({ state, elements, announce }) {
     resultEl.hidden = false;
   }
 
+  function showSignKeygenResult(result) {
+    if (!resultEl) return;
+    revokeActiveDownloadUrl();
+    const metadata = result.metadata ?? {};
+    const publicKeyPem = metadata.publicKeyPem || '';
+    const fingerprint = metadata.fingerprint || '';
+    const publicUrl = createTrackedObjectUrl(
+      new Blob([publicKeyPem], { type: 'text/plain;charset=utf-8' })
+    );
+    const privateUrl = createTrackedObjectUrl(
+      new Blob([new Uint8Array(result.buffer)], { type: 'application/octet-stream' })
+    );
+
+    resultEl.replaceChildren();
+    resultEl.className = 'work-result work-result-success';
+    resultEl.setAttribute('role', 'status');
+    resultEl.dataset.verdict = 'keypair-generated';
+    resultEl.append(
+      createSafeElement('strong', {
+        className: 'verdict-heading',
+        text: 'Signing key pair generated locally',
+      }),
+      createSafeElement('p', {
+        text: `${metadata.algorithm || 'ECDSA P-256 / SHA-256'} · ${
+          metadata.publicKeyFormat || 'SPKI PEM'
+        } public key · ${
+          metadata.privateKeyFormat || 'PKCS#8 encrypted inside CIPHEREX v1'
+        }. Encrypted private key container: ${formatByteSize(result.buffer.byteLength)}.`,
+      })
+    );
+
+    const fingerprintRow = createSafeElement('li', { className: 'digest-row' });
+    fingerprintRow.append(
+      createSafeElement('span', {
+        className: 'digest-alg',
+        text: 'Public key SHA-256 fingerprint (SPKI DER)',
+      }),
+      createSafeElement('code', {
+        className: 'digest-hex',
+        attrs: { id: 'sign-keypair-fingerprint' },
+        text: fingerprint,
+      }),
+      createCopyButton('Copy fingerprint', fingerprint, announce)
+    );
+    const list = createSafeElement('ul', { className: 'digest-list' });
+    list.appendChild(fingerprintRow);
+
+    const actions = createSafeElement('div', { className: 'result-actions' });
+    actions.append(
+      createSafeElement('a', {
+        className: 'primary',
+        text: `Download public key (${PUBLIC_KEY_FILENAME})`,
+        attrs: {
+          id: 'sign-download-public-key',
+          href: publicUrl,
+          download: PUBLIC_KEY_FILENAME,
+        },
+      }),
+      createSafeElement('a', {
+        className: 'secondary',
+        text: `Download encrypted private key (${ENCRYPTED_PRIVATE_KEY_FILENAME})`,
+        attrs: {
+          id: 'sign-download-private-key',
+          href: privateUrl,
+          download: ENCRYPTED_PRIVATE_KEY_FILENAME,
+        },
+      })
+    );
+
+    const warnings = createSafeElement('div', { className: 'sign-result-warnings' });
+    warnings.append(
+      createSafeElement('p', {
+        text: 'Save both files now. If the encrypted private key or its password is lost, signing cannot be recovered—CIPHEREX cannot recover keys or passwords; regenerate a key pair instead.',
+      }),
+      createSafeElement('p', {
+        text: 'The encrypted private key is a password-protected CIPHEREX v1 container. Decrypting it with the general File Decryption tool exposes the raw PKCS#8 private key. Private keys are never copied automatically, and JavaScript cannot guarantee physical RAM erasure.',
+      }),
+      createSafeElement('p', {
+        text: 'The public key is not identity proof: verifiers must obtain it and confirm its fingerprint through an independent trusted channel.',
+      })
+    );
+
+    resultEl.append(list, actions, warnings);
+    resultEl.hidden = false;
+  }
+
+  function showSignatureVerifyResult({
+    valid,
+    fileName,
+    fileSize,
+    signatureBytes,
+    fingerprint,
+    downloadName,
+  }) {
+    if (!resultEl) return;
+    revokeActiveDownloadUrl();
+    const reportText = formatSignatureVerificationReport({
+      valid,
+      fileName,
+      fileSize,
+      fingerprint,
+      signatureBytes,
+    });
+    const reportUrl = createTrackedObjectUrl(
+      new Blob([reportText], { type: 'text/plain;charset=utf-8' })
+    );
+
+    resultEl.replaceChildren();
+    resultEl.className = `work-result ${valid ? 'work-result-success' : 'work-result-error'}`;
+    resultEl.setAttribute('role', 'status');
+    resultEl.dataset.verdict = valid ? 'valid' : 'invalid';
+    resultEl.append(
+      createSafeElement('strong', {
+        className: 'verdict-heading',
+        text: valid
+          ? 'VALID — Detached ECDSA signature verified'
+          : 'INVALID — Detached signature does not match',
+      }),
+      createSafeElement('p', {
+        text: valid
+          ? 'The detached signature matches the exact original file bytes and the selected public key. This proves possession of the corresponding private key and integrity of the file bytes; it does not prove signer identity, ownership, or signing time.'
+          : 'The signature is structurally valid but does NOT match the exact original file bytes and selected public key. The file, signature, or public key may differ or have been modified.',
+      })
+    );
+
+    const list = createSafeElement('ul', { className: 'digest-list' });
+    const addRow = (label, value, isCode = false) => {
+      const row = createSafeElement('li', { className: 'digest-row' });
+      row.appendChild(createSafeElement('span', { className: 'digest-alg', text: label }));
+      row.appendChild(
+        createSafeElement(isCode ? 'code' : 'span', {
+          ...(isCode ? { className: 'digest-hex' } : {}),
+          text: value,
+        })
+      );
+      list.appendChild(row);
+    };
+    addRow(
+      'Algorithm & format',
+      'ECDSA P-256 / SHA-256 · Detached IEEE P1363 signature (64 bytes, raw r||s)'
+    );
+    addRow('Original file', `${fileName} · ${fileSize} bytes (${formatByteSize(fileSize)})`);
+    addRow('Signature size', `${signatureBytes} bytes`);
+    addRow('Public key SHA-256 fingerprint (SPKI DER)', fingerprint, true);
+
+    const limitations = createSafeElement('p', {
+      text: 'Limitations: VALID does not prove identity, ownership, key trustworthiness, or signing time. Trust the public key fingerprint only after verifying it through an independent trusted channel—never trust a key bundled with the file or signature as identity proof. Filenames, timestamps, and metadata are not authenticated unless included in the signed file bytes. Detached signatures do not encrypt or modify the original file. This is not an X.509, CMS, PAdES, OpenPGP, or certificate signature, and no certificate, trusted timestamp, identity verification, or legal guarantee is provided. This report contains no private key or password.',
+    });
+
+    const actions = createSafeElement('div', { className: 'result-actions' });
+    actions.append(
+      createCopyButton('Copy report', reportText, announce),
+      createSafeElement('a', {
+        className: 'primary',
+        text: `Download ${downloadName}`,
+        attrs: { id: 'sign-download-report', href: reportUrl, download: downloadName },
+      })
+    );
+
+    resultEl.append(list, limitations, actions);
+    resultEl.hidden = false;
+  }
+
   function renderWorkspace(tool) {
     workspaceRenderToken += 1;
     cancelActiveOperation();
@@ -593,6 +802,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     const isActiveTool = ACTIVE_TOOL_IDS.has(tool.id);
     const isPdfTool = tool.id === 'pdf-protect' || tool.id === 'pdf-unlock';
     const isMetadataTool = tool.id === 'metadata';
+    const isSignTool = tool.id === 'sign';
 
     categoryEl.textContent = isActiveTool
       ? `${tool.category.toUpperCase()} / ${
@@ -600,7 +810,9 @@ export function initWorkspaceView({ state, elements, announce }) {
             ? 'LOCAL METADATA ENGINE'
             : isPdfTool
               ? 'CLIENT-SIDE QPDF WASM'
-              : 'CLIENT-SIDE WEB CRYPTO'
+              : isSignTool
+                ? 'CLIENT-SIDE ECDSA WEB CRYPTO'
+                : 'CLIENT-SIDE WEB CRYPTO'
         }`
       : `${tool.category.toUpperCase()} / ENGINE UNAVAILABLE`;
     titleEl.textContent = tool.title;
@@ -642,7 +854,13 @@ export function initWorkspaceView({ state, elements, announce }) {
     let errorListEl = null;
     let dropZoneEl = null;
 
-    if (tool.requiresFile && tool.fileLimits && tool.id !== 'archive' && tool.id !== 'batch') {
+    if (
+      tool.requiresFile &&
+      tool.fileLimits &&
+      tool.id !== 'archive' &&
+      tool.id !== 'batch' &&
+      tool.id !== 'sign'
+    ) {
       const isMultiple = tool.fileLimits.maxFiles > 1;
       const acceptAttr = Array.isArray(tool.fileLimits.acceptExtensions)
         ? [...tool.fileLimits.acceptExtensions, ...(tool.fileLimits.acceptMimeTypes ?? [])].join(
@@ -781,6 +999,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     let archiveControls = null;
     let batchControls = null;
     let redactionControls = null;
+    let signatureControls = null;
 
     if (isMetadataTool) {
       metadataPanelEl = createSafeElement('section', {
@@ -976,6 +1195,13 @@ export function initWorkspaceView({ state, elements, announce }) {
         processBtn.setAttribute('aria-disabled', String(!canRun));
         return;
       }
+
+      if (tool.id === 'sign' && signatureControls) {
+        const canRun = signatureControls.isValid();
+        processBtn.disabled = !canRun;
+        processBtn.setAttribute('aria-disabled', String(!canRun));
+        return;
+      }
       const pw = passwordInput?.value ?? '';
 
       if (tool.id === 'pdf-unlock') {
@@ -1109,6 +1335,27 @@ export function initWorkspaceView({ state, elements, announce }) {
       });
       activeDisposeFn = redactionControls.dispose;
       formEl.appendChild(redactionControls.editorWrap);
+    } else if (tool.id === 'sign' && capability.available) {
+      signatureControls = createSignatureWorkspaceControls({
+        createPasswordField: createActivePasswordField,
+        fileLimits: tool.fileLimits,
+        inspectPublicKey: async (publicKeyFile) => {
+          const handle = executeSecurityOperation(
+            { ...tool, id: 'sign-inspect-public-key' },
+            { publicKey: publicKeyFile }
+          );
+          const result = await handle.promise;
+          return result.metadata ?? {};
+        },
+        onModeChange: (nextMode) => {
+          processBtn.textContent = signatureControls.getModeLabel(nextMode);
+        },
+        onChange: updateActionAvailability,
+        clearResult: clearResultAndStage,
+        announce,
+      });
+      activeDisposeFn = signatureControls.dispose;
+      formEl.appendChild(signatureControls.wrap);
     } else {
       for (const field of tool.fields) {
         if (isActiveTool && capability.available && field.type === 'password') {
@@ -1361,6 +1608,127 @@ export function initWorkspaceView({ state, elements, announce }) {
         } finally {
           if (renderToken === workspaceRenderToken) {
             isProcessing = false;
+            if (cancelBtn) cancelBtn.hidden = true;
+            if (stageEl) stageEl.hidden = true;
+            updateActionAvailability();
+          }
+        }
+        return;
+      }
+
+      if (tool.id === 'sign' && signatureControls) {
+        if (!signatureControls.isValid()) return;
+        const signMode = signatureControls.getMode();
+        const keygenPassword = signatureControls.getKeygenPassword();
+        const signRequest = signMode === 'sign' ? signatureControls.getSignRequest() : null;
+        const verifyRequest = signMode === 'verify' ? signatureControls.getVerifyRequest() : null;
+
+        clearResultAndStage();
+        isProcessing = true;
+        updateActionAvailability();
+        if (cancelBtn) cancelBtn.hidden = false;
+        if (stageEl) {
+          stageEl.textContent =
+            signMode === 'keygen'
+              ? STAGE_LABELS['generating-key']
+              : signMode === 'sign'
+                ? STAGE_LABELS['reading-key']
+                : STAGE_LABELS['reading-key'];
+          stageEl.hidden = false;
+        }
+
+        const renderToken = workspaceRenderToken;
+        const opTool = {
+          ...tool,
+          id:
+            signMode === 'keygen'
+              ? 'sign-keygen'
+              : signMode === 'sign'
+                ? 'sign-sign'
+                : 'sign-verify',
+        };
+        const handle = executeSecurityOperation(opTool, {
+          file:
+            signMode === 'sign'
+              ? signRequest.file
+              : signMode === 'verify'
+                ? verifyRequest.file
+                : null,
+          password:
+            signMode === 'keygen'
+              ? keygenPassword
+              : signMode === 'sign'
+                ? signRequest.password
+                : '',
+          privateKeyContainer: signMode === 'sign' ? signRequest.privateKeyContainer : null,
+          signature: signMode === 'verify' ? verifyRequest.signature : null,
+          publicKey: signMode === 'verify' ? verifyRequest.publicKey : null,
+          onStage: (stage) => {
+            if (renderToken !== workspaceRenderToken) return;
+            if (stageEl) {
+              stageEl.textContent = STAGE_LABELS[stage] || 'Processing locally…';
+              stageEl.hidden = false;
+            }
+          },
+        });
+        activeOperationHandle = handle;
+
+        try {
+          const result = await handle.promise;
+          if (renderToken !== workspaceRenderToken || signatureControls.getMode() !== signMode) {
+            return;
+          }
+          if (signMode === 'keygen') {
+            signatureControls.markKeyPairGenerated();
+            showSignKeygenResult(result);
+            announce(
+              'Signing key pair generated locally. Download both key files and store them safely.'
+            );
+          } else if (signMode === 'sign') {
+            const outputName = buildSignatureFilename(signRequest.fileName);
+            const signedBytes = result.metadata?.fileBytes ?? signRequest.fileSize;
+            showDownloadResult({
+              title: 'Detached signature created',
+              detail: `ECDSA P-256 / SHA-256 signature over the exact original file bytes (${formatByteSize(signedBytes)}). 64-byte IEEE P1363 .sig. The original file was not modified or encrypted; keep the .sig with the original file and share your public key separately.`,
+              filename: outputName,
+              buffer: result.buffer,
+            });
+            announce(`Detached signature ready for download as ${outputName}.`);
+          } else {
+            const metadata = result.metadata ?? {};
+            const reportName = buildTextReportFilename(
+              verifyRequest.fileName,
+              'signature-verification-report'
+            );
+            showSignatureVerifyResult({
+              valid: Boolean(metadata.valid),
+              fileName: verifyRequest.fileName,
+              fileSize: metadata.fileBytes ?? verifyRequest.fileSize,
+              signatureBytes: metadata.signatureBytes ?? verifyRequest.signatureSize,
+              fingerprint: metadata.fingerprint ?? verifyRequest.publicKeyFingerprint,
+              downloadName: reportName,
+            });
+            announce(
+              metadata.valid
+                ? 'Signature verification result: VALID.'
+                : 'Signature verification result: INVALID.'
+            );
+          }
+        } catch (error) {
+          if (renderToken !== workspaceRenderToken || signatureControls.getMode() !== signMode) {
+            return;
+          }
+          const message =
+            error && typeof error.userMessage === 'string'
+              ? error.userMessage
+              : 'Digital signature operation failed.';
+          showErrorResult(message);
+          announce(message);
+        } finally {
+          signatureControls.clearPasswords();
+          if (renderToken === workspaceRenderToken) {
+            isProcessing = false;
+            activeOperationHandle = null;
             if (cancelBtn) cancelBtn.hidden = true;
             if (stageEl) stageEl.hidden = true;
             updateActionAvailability();

@@ -1,22 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, TOOLS, filterTools, getToolById } from '../../src/core/registry.js';
-
-const ACTIVE_PHASE_08_IDS = new Set([
-  'encrypt',
-  'decrypt',
-  'pdf-protect',
-  'pdf-unlock',
-  'metadata',
-  'hash',
-  'integrity',
-  'password',
-  'archive',
-  'batch',
-  'redact',
-]);
+import {
+  CATEGORIES,
+  SIGNING_FILE_LIMITS,
+  TOOLS,
+  filterTools,
+  getToolById,
+} from '../../src/core/registry.js';
 
 describe('Tool Registry', () => {
-  it('registers all 12 approved workspaces with 11 active in Phase 08 and 1 unavailable', () => {
+  it('registers all 12 approved workspaces with all 12 active in Phase 09', () => {
     expect(TOOLS).toHaveLength(12);
 
     const expectedIds = [
@@ -37,14 +29,23 @@ describe('Tool Registry', () => {
     expect(TOOLS.map((t) => t.id)).toEqual(expectedIds);
 
     for (const tool of TOOLS) {
-      if (ACTIVE_PHASE_08_IDS.has(tool.id)) {
-        expect(tool.engineStatus).toBe('ready');
-        expect(tool.workerReady).toBe(true);
-      } else {
-        expect(tool.engineStatus).toBe('unavailable');
-        expect(tool.workerReady).toBe(false);
-      }
+      expect(tool.engineStatus).toBe('ready');
+      expect(tool.workerReady).toBe(true);
     }
+
+    const sign = getToolById('sign');
+    expect(sign.engineStatus).toBe('ready');
+    expect(sign.workerReady).toBe(true);
+    expect(sign.actionLabel).toBe('Generate key pair');
+    expect(sign.fileLimits).toBe(SIGNING_FILE_LIMITS);
+    expect(sign.fileLimits).toEqual({
+      maxFiles: 1,
+      minFileSizeBytes: 0,
+      maxFileSizeBytes: 50 * 1024 * 1024,
+      maxTotalBytes: 50 * 1024 * 1024,
+      acceptExtensions: null,
+      acceptMimeTypes: null,
+    });
   });
 
   it('retrieves tools by id and returns null for unknown ids', () => {

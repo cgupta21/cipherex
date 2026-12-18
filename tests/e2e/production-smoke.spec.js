@@ -109,7 +109,7 @@ function buildSyntheticPdfWithMetadata() {
 }
 
 test.describe('CIPHEREX Production Smoke Suite', () => {
-  test('starts cleanly with production CSP, zero external requests, and 11 active / 1 disabled tools', async ({
+  test('starts cleanly with production CSP, zero external requests, and all 12 active tools', async ({
     page,
     baseURL,
   }) => {
@@ -181,6 +181,7 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       'integrity',
       'password',
       'archive',
+      'sign',
       'batch',
       'redact',
     ]);
@@ -601,6 +602,110 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     expect(outBytes.readUInt32BE(16)).toBe(12);
     expect(outBytes.readUInt32BE(20)).toBe(12);
     expect(outBytes.toString('latin1')).not.toContain('ProdSmokeUser');
+    expect(externalRequests).toEqual([]);
+  });
+
+  test('generates a key pair, signs a file, and verifies VALID/INVALID in production with zero external requests', async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(90000);
+    const prodOrigin = new URL(baseURL).origin;
+    const externalRequests = [];
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.origin !== prodOrigin && url.protocol !== 'blob:' && url.protocol !== 'data:') {
+        externalRequests.push(req.url());
+      }
+    });
+
+    const password = 'prod-signing-smoke-pw';
+    const payload = Buffer.from('CIPHEREX-PROD-SIGNATURE-SMOKE');
+
+    await page.goto('/#tool/sign');
+    await page.locator('#field-sign-keygen-password').fill(password);
+    await page.locator('#field-sign-keygen-confirm-password').fill(password);
+    await page.locator('#process').click();
+    await expect(page.locator('#sign-download-public-key')).toBeVisible({ timeout: 45000 });
+
+    const pubPromise = page.waitForEvent('download');
+    await page.locator('#sign-download-public-key').click();
+    const publicKeyBytes = await readFileAsync(await (await pubPromise).path());
+    expect(publicKeyBytes.toString('utf8')).toContain('-----BEGIN PUBLIC KEY-----');
+
+    const privPromise = page.waitForEvent('download');
+    await page.locator('#sign-download-private-key').click();
+    const privateKeyContainer = await readFileAsync(await (await privPromise).path());
+    expect(privateKeyContainer.subarray(0, 8).toString('ascii')).toBe('CIPHEREX');
+
+    await page.locator('#sign-mode-sign').click();
+    await page.locator('#sign-file-picker').setInputFiles({
+      name: 'prod-sign.txt',
+      mimeType: 'text/plain',
+      buffer: payload,
+    });
+    await page.locator('#sign-key-picker').setInputFiles({
+      name: 'private.cipherex',
+      mimeType: 'application/octet-stream',
+      buffer: privateKeyContainer,
+    });
+    await page.locator('#field-sign-sign-password').fill(password);
+    await page.locator('#process').click();
+    const sigLink = page.locator('#work-result a[download="prod-sign.txt.sig"]');
+    await expect(sigLink).toBeVisible({ timeout: 45000 });
+    const sigPromise = page.waitForEvent('download');
+    await sigLink.click();
+    const signatureBytes = await readFileAsync(await (await sigPromise).path());
+    expect(signatureBytes.length).toBe(64);
+
+    await page.locator('#sign-mode-verify').click();
+    await page.locator('#sign-verify-file-picker').setInputFiles({
+      name: 'prod-sign.txt',
+      mimeType: 'text/plain',
+      buffer: payload,
+    });
+    await page.locator('#sign-sig-picker').setInputFiles({
+      name: 'prod-sign.txt.sig',
+      mimeType: 'application/octet-stream',
+      buffer: signatureBytes,
+    });
+    await page.locator('#sign-pubkey-picker').setInputFiles({
+      name: 'public.pem',
+      mimeType: 'text/plain',
+      buffer: publicKeyBytes,
+    });
+    await expect(page.locator('#sign-pubkey-fingerprint')).toHaveAttribute('data-state', 'ready', {
+      timeout: 20000,
+    });
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toHaveAttribute('data-verdict', 'valid', {
+      timeout: 30000,
+    });
+
+    const tampered = Buffer.from(payload);
+    tampered[0] ^= 0xff;
+    await page.locator('#sign-verify-file-picker').setInputFiles({
+      name: 'prod-sign-tampered.txt',
+      mimeType: 'text/plain',
+      buffer: tampered,
+    });
+    await page.locator('#sign-sig-picker').setInputFiles({
+      name: 'prod-sign.txt.sig',
+      mimeType: 'application/octet-stream',
+      buffer: signatureBytes,
+    });
+    await page.locator('#sign-pubkey-picker').setInputFiles({
+      name: 'public.pem',
+      mimeType: 'text/plain',
+      buffer: publicKeyBytes,
+    });
+    await expect(page.locator('#sign-pubkey-fingerprint')).toHaveAttribute('data-state', 'ready', {
+      timeout: 20000,
+    });
+    await page.locator('#process').click();
+    await expect(page.locator('#work-result')).toHaveAttribute('data-verdict', 'invalid', {
+      timeout: 30000,
+    });
     expect(externalRequests).toEqual([]);
   });
 });

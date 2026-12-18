@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.8.0`
+Version: `0.9.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -75,3 +75,12 @@ Version: `0.8.0`
 - PDF.js v6 document teardown through `loadingTask.destroy()` (`destroyPdfJsDocument`), active render cancellation via `AbortSignal`, and UI/worker cleanup verified across Chromium/Firefox/WebKit.
 - Owner-verified `223/223` combined coverage (`91/91` Vitest + `105/105` local Playwright: `35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s` + `27/27` production Playwright on `https://cipherex.pages.dev/` in `27.3s`) with independent Node.js pixel/PDF extraction checks; deployment verified with `208/208` live asset SHA-256 matches, `application/wasm` MIME for all `5` WASM assets, and production security headers. Details in [PHASE-08-REPORT.md](PHASE-08-REPORT.md).
 - Remaining 1 tool stays disabled (`Digital Signatures`).
+
+## Phase 09 — Digital Signatures (Owner-Verified, `v0.9.0`)
+
+- Activated **Digital Signatures** (`#tool/sign`) with native Web Crypto ECDSA P-256 / SHA-256 (`src/signature/signature-engine.js`, `src/signature/signature-report.js`, `src/workers/sign.worker.js`, `src/ui/signature-workspace.js`) and **all 12 tools active** (`0` unavailable). Zero new dependencies; ordinary signing never loads PDF.js, PDF-lib, or QPDF.
+- Three modes: **Generate Key Pair** (canonical SPKI PEM public key + SHA-256 DER fingerprint + password-encrypted PKCS#8 private key in a CIPHEREX v1 `.cipherex` container; no plaintext private-key export), **Sign File** (detached `64`-byte IEEE P1363 `.sig` over exact original bytes, `0 B`–`50 MiB`, empty/binary/Unicode supported), and **Verify Signature** (original file + detached signature + independently trusted public key; clear `VALID`/`INVALID` distinct from malformed-input/operational errors; downloadable plain-text report with explicit limitations).
+- Strict PEM/DER/PKCS#8 structure/algorithm/curve/scalar validation before non-extractable Web Crypto import restricted to `verify`/`sign`; temporary PKCS#8 buffers cleared best-effort; key-loss, decrypt-tool exposure, public-key trust, timestamp/metadata, non-encryption, and no-identity/certificate/legal claim disclosures in UI and report.
+- Cross-browser Playwright suite (`tests/e2e/digital-signatures.spec.js`, `4` tests × Chromium/Firefox/WebKit) covers key generation, fingerprinting, encrypted-container decryption, detached signing/verification, Node.js `ieee-p1363` bidirectional interoperability, empty/binary/Unicode files, exact `50 MiB` boundary, invalid vs malformed inputs, cancellation, navigation cleanup, zero external requests, and dedicated `sign.worker.js` usage.
+- Verified `109/109` Vitest tests (`18` files), `117/117` local Playwright tests (`39/39` each Chromium/Firefox/WebKit in `1.1m`), and `30/30` production Playwright smoke tests on `https://cipherex.pages.dev/`. Details in [PHASE-09-REPORT.md](PHASE-09-REPORT.md) and [DIGITAL-SIGNATURE-DESIGN.md](DIGITAL-SIGNATURE-DESIGN.md).
+- No remaining Phase 01–09 tools are disabled; future roadmap work beyond v0.9.0 is not started.

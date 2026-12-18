@@ -1,4 +1,4 @@
-# CIPHEREX (`v0.8.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v0.9.0` — Live at https://cipherex.pages.dev/)
 
 Privacy-first browser-based file security and protection application.
 
@@ -9,7 +9,7 @@ Privacy-first browser-based file security and protection application.
 - **Signature Animation**: 06 — Keystone Lock
 - **License**: MIT (free and open-source)
 
-## Implemented Functionality (11 of 12 Tools Active)
+## Implemented Functionality (12 of 12 Tools Active)
 
 - **File Encryption & File Decryption** (Phase 02 / 02A, owner-verified `93/93`):
   - Native Web Crypto API (`AES-256-GCM`, `128`-bit tag, `PBKDF2-HMAC-SHA-256` with `600,000` iterations, `16`-byte random salt, `12`-byte random IV, non-extractable `CryptoKey`).
@@ -34,8 +34,12 @@ Privacy-first browser-based file security and protection application.
   - Destructive pixel-based redaction for **PDF**, **JPEG/JPG**, **PNG**, and **static WebP** (`25 MiB` max input, `20` PDF pages, `150 DPI`, `8192 px` axis, `12 MP`/page, `60 MP` aggregate, `50 MiB` max export, `200` regions).
   - Interactive canvas editor with page navigation, undo/redo, explicit confirmation checkbox, cancellation, and full worker/PDF.js resource teardown.
   - Lazy-loads `pdfjs-dist@6.5.438` (`isEvalSupported: false`, self-hosted worker and self-hosted `standard_fonts`/`cmaps`/`wasm`/`iccs` runtime assets) and `pdf-lib@1.17.1` to reconstruct image-only PDFs or fresh lossless PNGs with zero original text, metadata, forms, annotations, or hidden layers.
-- **Disabled / Planned Functionality (1 Remaining Tool)**:
-  - Digital Signatures remains **disabled** (`UNAVAILABLE`).
+- **Digital Signatures** (Phase 09, `v0.9.0`):
+  - Native Web Crypto ECDSA P-256 / SHA-256 (`generateKey`, `sign`, `verify`; no custom crypto, no new dependencies, no PDF.js/PDF-lib/QPDF loading) in a dedicated signing worker (`src/workers/sign.worker.js`).
+  - Three modes: **Generate Key Pair**, **Sign File**, **Verify Signature**. Keys can be exported as a canonical SPKI PEM public key plus SHA-256 DER fingerprint and a password-encrypted PKCS#8 private key protected inside a CIPHEREX v1 `.cipherex` container; plaintext private keys are never exported.
+  - Detached `64`-byte IEEE P1363 ECDSA signatures (`.sig`) over the exact original file bytes (`0 B`–`50 MiB`, including empty and arbitrary binary files), interoperable both ways with Node.js `ieee-p1363` encoding.
+  - Verification requires the original file, detached signature, and independently trusted public key, distinguishes `VALID` / `INVALID` from malformed-input/operational errors, and downloads a plain-text report with explicit trust, identity, timestamp, and encryption limitations.
+  - All 12 CIPHEREX security tools are now active (`0` unavailable).
 
 ## Quick Start & Verification Commands
 
@@ -58,6 +62,7 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 
 ## Current Verification Status
 
+- **Phase 09 Verification (`v0.9.0`)**: see [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md) for exact test counts, independent Node.js interoperability results, browser benchmarks, and deployment verification.
 - **Phase 08 Owner Verification (`v0.8.0`)**: **`223/223`** combined verified coverage:
   - `91/91` unit & integration tests (Vitest, `16` files)
   - `105/105` local Playwright scenarios (`35/35` Chromium, `35/35` Firefox, `35/35` WebKit in `55.6s`, `0` failures/retries)
@@ -89,6 +94,7 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Secure Archive Design](docs/SECURE-ARCHIVE-DESIGN.md)
 - [Batch Processing Design](docs/BATCH-PROCESSING-DESIGN.md)
 - [Permanent Redaction Design](docs/PERMANENT-REDACTION-DESIGN.md)
+- [Digital Signatures Design](docs/DIGITAL-SIGNATURE-DESIGN.md)
 - [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md)
@@ -103,3 +109,4 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Phase 06 Report](docs/PHASE-06-REPORT.md)
 - [Phase 07 Report](docs/PHASE-07-REPORT.md)
 - [Phase 08 Report](docs/PHASE-08-REPORT.md)
+- [Phase 09 Report](docs/PHASE-09-REPORT.md)

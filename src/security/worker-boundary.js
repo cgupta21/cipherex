@@ -2,10 +2,13 @@ import { createAppError } from '../core/errors.js';
 import { checkCryptoContext } from './guards.js';
 
 /**
- * Integration boundary for Web Workers and cryptographic/PDF engines.
- * In Phase 03, 4 tools are active:
+ * Integration boundary for Web Workers and cryptographic/PDF/signing engines.
  * - 'encrypt', 'decrypt' -> crypto.worker.js
  * - 'pdf-protect', 'pdf-unlock' -> pdf.worker.js (lazy-loaded QPDF WASM)
+ * - 'metadata-inspect', 'metadata-remove' -> metadata.worker.js
+ * - 'hash', 'integrity' -> hash.worker.js
+ * - 'archive-create', 'archive-open' -> archive.worker.js
+ * - 'sign-keygen', 'sign-inspect-public-key', 'sign-sign', 'sign-verify' -> sign.worker.js
  */
 
 export const ENGINE_STATUS = Object.freeze({
@@ -24,6 +27,10 @@ const SUPPORTED_WORKER_OPS = new Set([
   'integrity',
   'archive-create',
   'archive-open',
+  'sign-keygen',
+  'sign-inspect-public-key',
+  'sign-sign',
+  'sign-verify',
 ]);
 const DEFAULT_TIMEOUT_MS = 90_000;
 
@@ -45,6 +52,16 @@ function defaultWorkerFactory(toolId) {
   }
   if (toolId === 'archive-create' || toolId === 'archive-open') {
     return new Worker(new URL('../workers/archive.worker.js', import.meta.url), {
+      type: 'module',
+    });
+  }
+  if (
+    toolId === 'sign-keygen' ||
+    toolId === 'sign-inspect-public-key' ||
+    toolId === 'sign-sign' ||
+    toolId === 'sign-verify'
+  ) {
+    return new Worker(new URL('../workers/sign.worker.js', import.meta.url), {
       type: 'module',
     });
   }
@@ -155,6 +172,9 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       expectedChecksum = '',
       comparisonFile = null,
       files = null,
+      publicKey = null,
+      privateKeyContainer = null,
+      signature = null,
       timeoutMs = DEFAULT_TIMEOUT_MS,
       onStage,
     } = {}
@@ -178,19 +198,34 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
       };
     }
 
-    const requiresFile = !(tool.id === 'hash' && mode === 'text') && tool.id !== 'archive-create';
+    const isSignKeygen = tool.id === 'sign-keygen';
+    const isSignInspectPublicKey = tool.id === 'sign-inspect-public-key';
+    const isSignSign = tool.id === 'sign-sign';
+    const isSignVerify = tool.id === 'sign-verify';
+    const requiresFile =
+      !(tool.id === 'hash' && mode === 'text') &&
+      tool.id !== 'archive-create' &&
+      !isSignKeygen &&
+      !isSignInspectPublicKey;
     const requiresFilesArray = tool.id === 'archive-create';
     const requiresNonEmptyPassword =
       tool.id === 'encrypt' ||
       tool.id === 'decrypt' ||
       tool.id === 'pdf-protect' ||
       tool.id === 'archive-create' ||
-      tool.id === 'archive-open';
+      tool.id === 'archive-open' ||
+      isSignKeygen ||
+      isSignSign;
+    const hasRequiredSigningInputs =
+      (!isSignInspectPublicKey || publicKey instanceof Blob) &&
+      (!isSignSign || privateKeyContainer instanceof Blob) &&
+      (!isSignVerify || (signature instanceof Blob && publicKey instanceof Blob));
     if (
       (requiresFile && !(file instanceof Blob)) ||
       (requiresFilesArray && (!Array.isArray(files) || files.length === 0)) ||
       typeof password !== 'string' ||
-      (requiresNonEmptyPassword && password.length === 0)
+      (requiresNonEmptyPassword && password.length === 0) ||
+      !hasRequiredSigningInputs
     ) {
       return {
         operationId: '',
@@ -287,6 +322,9 @@ export function createWorkerController({ createWorker = defaultWorkerFactory } =
           expectedChecksum,
           comparisonFile,
           files,
+          publicKey,
+          privateKeyContainer,
+          signature,
         });
       } catch {
         cleanupWorker();
