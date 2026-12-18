@@ -713,6 +713,26 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
   test('verifies offline readiness, service worker, manifest, and deployed asset integrity', async ({
     page,
   }) => {
+    test.setTimeout(180000);
+
+    const fetchAsset = async (asset) => {
+      let lastError;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const res = await page.request.get(`/${asset.url}`, {
+            headers: { 'Cache-Control': 'no-cache' },
+            timeout: 45000,
+          });
+          const body = await res.body();
+          return { res, body };
+        } catch (error) {
+          lastError = error;
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+        }
+      }
+      throw lastError;
+    };
+
     const swResp = await page.request.get('/sw.js');
     expect(swResp.status()).toBe(200);
     expect(swResp.headers()['content-type']).toContain('javascript');
@@ -739,14 +759,19 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     // Verify each manifest asset exists, has expected size, hash, and MIME via uncached requests
     const failures = [];
     for (const asset of manifest.assets) {
-      const res = await page.request.get(`/${asset.url}`, {
-        headers: { 'Cache-Control': 'no-cache' },
-      });
+      let fetched;
+      try {
+        fetched = await fetchAsset(asset);
+      } catch (error) {
+        failures.push(`${asset.url}: request failed after retries (${error.message})`);
+        continue;
+      }
+      const res = fetched.res;
+      const body = fetched.body;
       if (res.status() !== 200) {
         failures.push(`${asset.url}: HTTP ${res.status()}`);
         continue;
       }
-      const body = await res.body();
       if (body.byteLength !== asset.size) {
         failures.push(`${asset.url}: size mismatch ${body.byteLength} !== ${asset.size}`);
       }
