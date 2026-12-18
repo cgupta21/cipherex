@@ -20,6 +20,7 @@ CIPHEREX v0.10.0 supports offline operation through a production service worker 
 - `assets`: every explicit static resource required for full offline operation, each with `url`, `size`, `sha256`, and `mime`.
 
 Covered resource classes:
+
 - HTML, CSS, JavaScript (entry chunk, lazy chunks, workers).
 - Local fonts and branding (logo SVG, PNG icons).
 - Crypto, hash, metadata, archive, signature, and PDF workers.
@@ -36,12 +37,15 @@ Manifest validation rejects non-relative URLs, path traversal, duplicate assets,
 Registered on secure contexts (HTTPS/localhost) in production. Scope `./`, type `module`.
 
 ### Install
+
 Precaches the app shell (`cipherex-shell-<buildId>`) and records `shellReady`.
 
 ### Runtime fetch handling
+
 Only `GET` same-origin `http:`/`https:` requests are considered; `Range` requests and non-GET methods pass through to network.
 
 For an allowlisted asset:
+
 1. Check Cache Storage (shell then full cache) for a cached copy.
 2. If cached, return it **without** re-verifying on every hit (performance).
 3. If not cached (online), fetch, validate status (200), reject redirects/opaque responses, validate MIME type, size, and SHA-256 against the manifest, then store and return.
@@ -52,6 +56,7 @@ For navigations, the cached `index.html` shell is served when available; otherwi
 Non-allowlisted requests pass through to the network (and fail offline as expected).
 
 ### Cache security
+
 - No `cache-all` or arbitrary runtime caching.
 - Redirects, partial responses, HTML fallbacks for binary assets, and invalid MIME types are rejected.
 - Only caches whose names start with `cipherex-shell-` or `cipherex-full-` (plus `cipherex-meta`) are ever created or deleted.
@@ -60,10 +65,13 @@ Non-allowlisted requests pass through to the network (and fail offline as expect
 ## Offline setup and readiness (two levels)
 
 ### Basic application cache
+
 Service worker installs and caches the app shell automatically on first visit. This gives lightweight startup resilience but **not** full offline operation.
 
 ### Full offline mode
+
 Triggered by an explicit "Enable Full Offline Mode" action in the offline panel:
+
 1. Downloads all `manifest.assets` into `cipherex-full-<buildId>`.
 2. Reports actual byte and file-count progress via `OFFLINE_PROGRESS` messages.
 3. Supports cancel (`CANCEL_PREPARATION` aborts the fetch signal) and retry.
@@ -86,6 +94,7 @@ First-time visitors without cached assets cannot use the application offline.
 ## Progressive Web App
 
 `public/manifest.webmanifest`:
+
 - Name: CIPHEREX, standalone display, scope `./`, start_url `./`.
 - Theme-aware (`#10110e`), standard + maskable icons (192, 512, 180, maskable-512, SVG).
 - Install action surfaced via `beforeinstallprompt`; installability is not claimed on unverified platforms.
@@ -93,6 +102,7 @@ First-time visitors without cached assets cannot use the application offline.
 ## Offline management UI (`src/ui/offline-ui.js`, `index.html` panel)
 
 Compact non-cluttering controls:
+
 - Enable Full Offline Mode / Re-prepare
 - Offline preparation progress (bytes + files + percent)
 - Retry incomplete preparation

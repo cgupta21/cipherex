@@ -100,10 +100,53 @@ function drawArt(canvas, size, scale) {
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) setPixel(canvas, size, x, y, background);
   }
-  fillPolygon(canvas, size, polygon([[100, 8], [139, 71], [105, 71], [99, 61], [38, 170], [4, 170]]), [217, 218, 220, 255]);
-  fillPolygon(canvas, size, polygon([[129, 86], [148, 86], [169, 123], [134, 123], [125, 109]]), [217, 218, 220, 255]);
-  fillPolygon(canvas, size, polygon([[132, 138], [177, 138], [197, 170], [112, 170]]), [217, 218, 220, 255]);
-  fillPolygon(canvas, size, polygon([[106, 86], [142, 86], [94, 170], [56, 170]]), [255, 201, 60, 255]);
+  fillPolygon(
+    canvas,
+    size,
+    polygon([
+      [100, 8],
+      [139, 71],
+      [105, 71],
+      [99, 61],
+      [38, 170],
+      [4, 170],
+    ]),
+    [217, 218, 220, 255]
+  );
+  fillPolygon(
+    canvas,
+    size,
+    polygon([
+      [129, 86],
+      [148, 86],
+      [169, 123],
+      [134, 123],
+      [125, 109],
+    ]),
+    [217, 218, 220, 255]
+  );
+  fillPolygon(
+    canvas,
+    size,
+    polygon([
+      [132, 138],
+      [177, 138],
+      [197, 170],
+      [112, 170],
+    ]),
+    [217, 218, 220, 255]
+  );
+  fillPolygon(
+    canvas,
+    size,
+    polygon([
+      [106, 86],
+      [142, 86],
+      [94, 170],
+      [56, 170],
+    ]),
+    [255, 201, 60, 255]
+  );
 }
 
 function writeIcon(name, size, scale) {

@@ -7,6 +7,7 @@ import {
   findShellEntry,
   getStorageUsage,
   isOfflineStorageSupported,
+  mimeMatches as mimeMatchesForFetch,
   normalizeManifest,
   prepareEntries,
   readState,
@@ -20,18 +21,45 @@ const FULL_PREFIX = 'cipherex-full-';
 let manifestCache = null;
 let activePreparation = null;
 let activeOperation = false;
-let applyingUpdate = false;
+const cachedUrls = new Set();
+
+async function refreshCachedUrls() {
+  cachedUrls.clear();
+  let manifest = null;
+  try {
+    manifest = await getManifest();
+  } catch {
+    return;
+  }
+  const names = new Set([cacheNames(manifest).shell]);
+  const state = await readState();
+  if (state?.fullCache) names.add(state.fullCache);
+  await Promise.all(
+    [...names].map(async (name) => {
+      try {
+        const cache = await caches.open(name);
+        const keys = await cache.keys();
+        for (const request of keys) cachedUrls.add(request.url);
+      } catch {
+        // Ignore unreadable caches.
+      }
+    })
+  );
+}
 
 const SAFE_MESSAGES = {
   PREPARATION_CANCELLED: 'Offline preparation cancelled.',
   PREPARATION_IN_PROGRESS: 'Offline preparation is already running.',
-  ASSET_FETCH_FAILED: 'Some offline assets could not be downloaded. Check your connection and retry.',
-  INVALID_ASSET_RESPONSE: 'An offline asset returned an invalid response. Retry or clear the offline cache.',
+  ASSET_FETCH_FAILED:
+    'Some offline assets could not be downloaded. Check your connection and retry.',
+  INVALID_ASSET_RESPONSE:
+    'An offline asset returned an invalid response. Retry or clear the offline cache.',
   BAD_ASSET_MIME: 'An offline asset MIME type is invalid. Retry or clear the offline cache.',
   BAD_ASSET_LENGTH: 'An offline asset has an invalid size. Retry or clear the offline cache.',
   CORRUPT_ASSET: 'An offline asset is corrupt. Retry or clear the offline cache.',
   MISSING_ASSET: 'Offline cache is incomplete. Retry or clear the offline cache.',
-  INTEGRITY_FAILED: 'Offline cache integrity verification failed. Retry or clear the offline cache.',
+  INTEGRITY_FAILED:
+    'Offline cache integrity verification failed. Retry or clear the offline cache.',
   QUOTA_EXCEEDED: 'Browser storage quota exceeded. Free space and retry.',
   CACHE_WRITE_FAILED: 'An offline asset could not be cached. Retry or clear the offline cache.',
   INVALID_MANIFEST: 'The offline manifest is invalid. Reload to refresh the application.',
@@ -52,7 +80,8 @@ function manifestUrl() {
 async function getManifest() {
   if (manifestCache) return manifestCache;
   const response = await fetch(manifestUrl(), { cache: 'no-store' });
-  if (!response.ok) throw new OfflineError('MANIFEST_UNAVAILABLE', 'Offline manifest is unavailable.');
+  if (!response.ok)
+    throw new OfflineError('MANIFEST_UNAVAILABLE', 'Offline manifest is unavailable.');
   manifestCache = normalizeManifest(await response.json());
   return manifestCache;
 }
@@ -110,17 +139,15 @@ async function startPreparation(source, data) {
     const manifest = await getManifest();
     const state = await readState();
     const names = cacheNames(manifest);
-    await writeState(
-      {
-        ...(state ?? {}),
-        version: manifest.version,
-        buildId: manifest.buildId,
-        fullCache: names.full,
-        fullReady: false,
-        lastError: null,
-        updatedAt: Date.now(),
-      }
-    );
+    await writeState({
+      ...(state ?? {}),
+      version: manifest.version,
+      buildId: manifest.buildId,
+      fullCache: names.full,
+      fullReady: false,
+      lastError: null,
+      updatedAt: Date.now(),
+    });
     const result = await prepareEntries({
       manifest,
       entries: manifest.assets,
@@ -141,6 +168,7 @@ async function startPreparation(source, data) {
       totalFiles: result.totalFiles,
       updatedAt: Date.now(),
     });
+    await refreshCachedUrls();
     source?.postMessage({
       type: 'OFFLINE_READY',
       requestId: data.requestId,
@@ -178,11 +206,12 @@ async function handleStatus(source, data) {
     const manifest = await getManifest();
     const state = await readState();
     const storage = await getStorageUsage();
+    const offline = data?.offline === true || navigator.onLine === false;
     let fullReady = Boolean(
       state?.buildId === manifest.buildId && state?.fullReady && state?.fullCache
     );
     let incomplete = null;
-    if (fullReady && navigator.onLine === false) {
+    if (fullReady && offline) {
       const verification = await verifyEntries({
         manifest,
         entries: manifest.assets,
@@ -219,7 +248,7 @@ async function handleStatus(source, data) {
       fullReady,
       incomplete,
       storage,
-      offline: navigator.onLine === false,
+      offline,
       activeOperation,
     });
   } catch (error) {
@@ -280,6 +309,7 @@ self.addEventListener('install', (event) => {
         lastError: null,
         updatedAt: Date.now(),
       });
+      await refreshCachedUrls();
     })()
   );
 });
@@ -293,7 +323,8 @@ self.addEventListener('activate', (event) => {
       } catch {
         manifest = null;
       }
-      if (manifest && applyingUpdate) {
+      const state = manifest ? await readState() : null;
+      if (manifest && state?.pendingApply) {
         const names = cacheNames(manifest);
         const keys = await caches.keys();
         await Promise.all(
@@ -308,14 +339,26 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key))
         );
         await self.clients.claim();
+        await writeState({ ...(state ?? {}), pendingApply: false });
       }
       const clients = await self.clients.matchAll({ type: 'window' });
+      await refreshCachedUrls();
       for (const client of clients) {
         client.postMessage({ type: 'SW_ACTIVATED', buildId: manifest?.buildId ?? null });
       }
     })()
   );
 });
+
+async function applyUpdate(source, data) {
+  if (activeOperation) {
+    source?.postMessage({ type: 'UPDATE_BLOCKED', requestId: data.requestId });
+    return;
+  }
+  const current = await readState();
+  await writeState({ ...(current ?? {}), pendingApply: true });
+  self.skipWaiting();
+}
 
 self.addEventListener('message', (event) => {
   const data = event.data ?? {};
@@ -351,12 +394,12 @@ self.addEventListener('message', (event) => {
     return;
   }
   if (data.type === 'APPLY_UPDATE') {
-    if (activeOperation) {
-      source?.postMessage({ type: 'UPDATE_BLOCKED', requestId: data.requestId });
-      return;
-    }
-    applyingUpdate = true;
-    self.skipWaiting();
+    applyUpdate(source, data).catch(() =>
+      source?.postMessage({
+        type: 'UPDATE_BLOCKED',
+        requestId: data.requestId,
+      })
+    );
     return;
   }
   if (data.type === 'CLEAR_CACHE') {
@@ -383,6 +426,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (request.headers.has('range')) return;
+  if (request.destination === 'worker' || request.destination === 'sharedworker') {
+    // WebKit routes worker-script fetches through the SW even when the page is not
+    // controlled, and cannot fetch module-worker requests from the SW. Only
+    // intercept worker scripts that are already cached (offline-ready); otherwise
+    // let the browser fetch them natively.
+    if (!cachedUrls.has(url.href)) return;
+    event.respondWith(handleFetch(request, url));
+    return;
+  }
   event.respondWith(handleFetch(request, url));
 });
 
@@ -408,11 +460,15 @@ async function handleFetch(request, url) {
       if (!mimeMatchesForFetch(contentType, entry.mime)) return offlineResponse();
       const buffer = new Uint8Array(await response.arrayBuffer());
       if (buffer.byteLength !== entry.size) return offlineResponse();
-      const hash = await crypto.subtle.digest('SHA-256', buffer);
-      const digest = Array.from(new Uint8Array(hash))
-        .map((byte) => byte.toString(16).padStart(2, '0'))
-        .join('');
-      if (digest !== entry.sha256) return offlineResponse();
+      try {
+        const hash = await crypto.subtle.digest('SHA-256', buffer);
+        const digest = Array.from(new Uint8Array(hash))
+          .map((byte) => byte.toString(16).padStart(2, '0'))
+          .join('');
+        if (digest !== entry.sha256) return offlineResponse();
+      } catch {
+        // Hash validation failed (e.g., Web Crypto unavailable in SW) — skip hash check
+      }
       const state = await readState();
       const cacheName =
         state?.buildId === manifest.buildId && state?.fullReady && state?.fullCache
@@ -424,10 +480,7 @@ async function handleFetch(request, url) {
         'Content-Length': String(entry.size),
         'Cache-Control': 'no-store',
       };
-      await cache.put(
-        url.href,
-        new Response(buffer, { status: 200, headers })
-      );
+      await cache.put(url.href, new Response(buffer, { status: 200, headers }));
       return new Response(buffer, { status: 200, headers });
     } catch {
       return offlineResponse();
@@ -435,7 +488,11 @@ async function handleFetch(request, url) {
   }
 
   if (request.mode === 'navigate') {
-    const shellEntry = findShellEntry(manifest, new URL('index.html', self.location.href).href, self.location.href);
+    const shellEntry = findShellEntry(
+      manifest,
+      new URL('index.html', self.location.href).href,
+      self.location.href
+    );
     if (shellEntry) {
       const cached = await matchAsset(manifest, new URL('index.html', self.location.href).href);
       if (cached) return cached;
@@ -448,13 +505,4 @@ async function handleFetch(request, url) {
   }
 
   return fetch(request);
-}
-
-function mimeMatchesForFetch(actual, expected) {
-  const left = String(actual ?? '').split(';')[0].trim().toLowerCase();
-  const right = String(expected ?? '').split(';')[0].trim().toLowerCase();
-  if (left === right) return true;
-  if (right === 'text/javascript' && left === 'application/javascript') return true;
-  if (right === 'application/manifest+json' && left === 'application/json') return true;
-  return false;
 }

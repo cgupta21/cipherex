@@ -62,7 +62,10 @@ export function initOfflineUI({ announce } = {}) {
     setBusy(false);
     render();
     if (navigator.serviceWorker?.controller) {
-      navigator.serviceWorker.controller.postMessage({ type: 'SET_ACTIVE', active: state.activeOperation });
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SET_ACTIVE',
+        active: state.activeOperation,
+      });
     }
   }
 
@@ -74,7 +77,8 @@ export function initOfflineUI({ announce } = {}) {
     if (!state.supported) {
       statusEl.textContent = 'Offline support is unavailable in this browser.';
       statusEl.dataset.state = 'unsupported';
-      detailEl.textContent = 'Enable service workers and a secure (HTTPS or localhost) context to use offline mode.';
+      detailEl.textContent =
+        'Enable service workers and a secure (HTTPS or localhost) context to use offline mode.';
       progressEl.hidden = true;
       enableBtn.hidden = true;
       retryBtn.hidden = true;
@@ -98,12 +102,16 @@ export function initOfflineUI({ announce } = {}) {
       badge.hidden = false;
       badge.textContent = '…';
       toggleLabel.textContent = 'Preparing';
-    } else     if (status?.offline) {
-      statusEl.textContent = swState?.fullReady ? 'Offline · full offline ready' : 'Offline · incomplete cache';
+    } else if (status?.offline) {
+      statusEl.textContent = swState?.fullReady
+        ? 'Offline · full offline ready'
+        : 'Offline · incomplete cache';
       statusEl.dataset.state = swState?.fullReady ? 'ready' : 'incomplete';
       progressEl.hidden = true;
       enableBtn.hidden = false;
-      enableBtn.textContent = swState?.fullReady ? 'Re-prepare offline assets' : 'Enable Full Offline Mode';
+      enableBtn.textContent = swState?.fullReady
+        ? 'Re-prepare offline assets'
+        : 'Enable Full Offline Mode';
       retryBtn.hidden = !swState?.fullReady && !swState?.lastError;
       applyBtn.hidden = !state.updateAvailable;
       clearBtn.hidden = false;
@@ -115,7 +123,8 @@ export function initOfflineUI({ announce } = {}) {
       statusEl.textContent = 'Full offline mode ready';
       statusEl.dataset.state = 'ready';
       progressEl.hidden = true;
-      enableBtn.hidden = true;
+      enableBtn.hidden = false;
+      enableBtn.textContent = 'Re-prepare offline assets';
       retryBtn.hidden = true;
       applyBtn.hidden = !state.updateAvailable;
       clearBtn.hidden = false;
@@ -165,17 +174,24 @@ export function initOfflineUI({ announce } = {}) {
 
     const parts = [];
     if (manifest) {
-      parts.push(`${manifest.assetCount} assets · ${formatBytes(manifest.totalBytes)} required for full offline`);
+      parts.push(
+        `${manifest.assetCount} assets · ${formatBytes(manifest.totalBytes)} required for full offline`
+      );
     }
     if (swState?.fullReady) {
-      parts.push(`Full offline prepared${swState.totalFiles ? ` · ${swState.totalFiles} files` : ''}`);
+      parts.push(
+        `Full offline prepared${swState.totalFiles ? ` · ${swState.totalFiles} files` : ''}`
+      );
     } else if (swState?.shellReady) {
       parts.push('Application shell cached; heavy processing assets not downloaded');
     } else {
       parts.push('No application assets cached yet');
     }
     if (state.updateAvailable) parts.push('A new application version is waiting');
-    if (status?.incomplete) parts.push(`Missing ${status.incomplete.missing} or corrupt ${status.incomplete.corrupt} cached files`);
+    if (status?.incomplete)
+      parts.push(
+        `Missing ${status.incomplete.missing} or corrupt ${status.incomplete.corrupt} cached files`
+      );
     detailEl.textContent = parts.join(' · ');
 
     if (state.preparing && progressText) {
@@ -214,11 +230,16 @@ export function initOfflineUI({ announce } = {}) {
       const id = requestId();
       pending.set(id, {
         resolve: (message) => {
-          if (message?.type === 'OFFLINE_ERROR') rejectPromise(new Error(message.message ?? 'Offline operation failed.'));
+          if (message?.type === 'OFFLINE_ERROR')
+            rejectPromise(new Error(message.message ?? 'Offline operation failed.'));
           else resolvePromise(message);
         },
       });
-      const worker = state.registration?.active ?? state.registration?.waiting ?? state.registration?.installing ?? navigator.serviceWorker?.controller;
+      const worker =
+        state.registration?.active ??
+        state.registration?.waiting ??
+        state.registration?.installing ??
+        navigator.serviceWorker?.controller;
       if (!worker) {
         pending.delete(id);
         rejectPromise(new Error('Service worker is not ready.'));
@@ -256,7 +277,10 @@ export function initOfflineUI({ announce } = {}) {
       state.preparing = false;
       state.preparingStartedAt = null;
       if (progressEl) progressEl.hidden = true;
-      state.status = { ...(state.status ?? {}), state: { ...(state.status?.state ?? {}), fullReady: true } };
+      state.status = {
+        ...(state.status ?? {}),
+        state: { ...(state.status?.state ?? {}), fullReady: true },
+      };
       void checkStatus();
       announce?.('Full offline mode is ready.');
       return;
@@ -311,7 +335,7 @@ export function initOfflineUI({ announce } = {}) {
       return;
     }
     try {
-      const message = await send('GET_STATUS');
+      const message = await send('GET_STATUS', { offline: navigator.onLine === false });
       if (message?.type === 'OFFLINE_STATUS') {
         state.status = message;
         state.supported = Boolean(message.supported);
@@ -481,7 +505,10 @@ export function initOfflineUI({ announce } = {}) {
     setOperationActive: (active) => {
       state.activeOperation = Boolean(active);
       if (navigator.serviceWorker?.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: 'SET_ACTIVE', active: state.activeOperation });
+        navigator.serviceWorker.controller.postMessage({
+          type: 'SET_ACTIVE',
+          active: state.activeOperation,
+        });
       }
       setBusy(false);
       render();

@@ -3,7 +3,9 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-const APP_VERSION = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).version;
+const APP_VERSION = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')
+).version;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -19,9 +21,9 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
-  '.pfb': 'application/octet-stream',
+  '.pfb': 'application/x-font-type1',
   '.bcmap': 'application/octet-stream',
-  '.icc': 'application/octet-stream',
+  '.icc': 'application/vnd.iccprofile',
 };
 
 const OFFLINE_EXCLUDES = new Set(['sw.js', 'offline-manifest.json', '_headers']);
@@ -107,7 +109,10 @@ function offlineManifestPlugin() {
     apply: 'build',
     writeBundle() {
       const manifest = buildOfflineManifest();
-      writeFileSync(resolve(process.cwd(), 'dist/offline-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+      writeFileSync(
+        resolve(process.cwd(), 'dist/offline-manifest.json'),
+        `${JSON.stringify(manifest, null, 2)}\n`
+      );
     },
   };
 }

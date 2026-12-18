@@ -2,6 +2,7 @@ import { mkdtemp, readFile as readFileAsync, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 const TOOL_IDS = [
@@ -724,7 +725,16 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     const manifest = await manifestResp.json();
     expect(manifest.buildId).toMatch(/^[0-9a-f]{16}$/);
     expect(manifest.assets.length).toBeGreaterThan(0);
-    expect(manifest.shell).toContain('index.html');
+    expect(Array.isArray(manifest.shell)).toBe(true);
+    expect(manifest.shell.length).toBeGreaterThan(0);
+    expect(manifest.shell.some((entry) => entry.url === 'index.html')).toBe(true);
+    expect(manifest.totalBytes).toBe(manifest.assets.reduce((sum, entry) => sum + entry.size, 0));
+    for (const entry of manifest.shell) {
+      expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(typeof entry.size).toBe('number');
+      expect(typeof entry.mime).toBe('string');
+      expect(manifest.assets.some((asset) => asset.url === entry.url)).toBe(true);
+    }
 
     // Verify each manifest asset exists, has expected size, hash, and MIME via uncached requests
     const failures = [];
@@ -741,19 +751,17 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
         failures.push(`${asset.url}: size mismatch ${body.byteLength} !== ${asset.size}`);
       }
       // Hash check
-      const hash = await page.evaluate(async (bytes) => {
-        const digest = await crypto.subtle.digest('SHA-256', bytes);
-        return Array.from(new Uint8Array(digest))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-      }, body);
+      const hash = createHash('sha256').update(body).digest('hex');
       if (hash !== asset.sha256) {
         failures.push(`${asset.url}: hash mismatch`);
       }
       const ct = res.headers()['content-type'] ?? '';
       const expected = asset.mime.split(';')[0].trim().toLowerCase();
       const actual = ct.split(';')[0].trim().toLowerCase();
-      if (actual !== expected && !(expected === 'text/javascript' && actual === 'application/javascript')) {
+      if (
+        actual !== expected &&
+        !(expected === 'text/javascript' && actual === 'application/javascript')
+      ) {
         failures.push(`${asset.url}: MIME mismatch ${ct} !== ${asset.mime}`);
       }
     }

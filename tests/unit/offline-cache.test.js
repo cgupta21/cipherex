@@ -67,7 +67,9 @@ function makeFetch(manifest) {
     responses.set(asset.url, new Uint8Array(asset.size));
   }
   return async (url) => {
-    const key = String(url).replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '');
+    const key = String(url)
+      .replace(/^https?:\/\/[^/]+/, '')
+      .replace(/^\//, '');
     const bytes = responses.get(key);
     if (!bytes) {
       return new Response('not found', { status: 404 });
@@ -75,7 +77,8 @@ function makeFetch(manifest) {
     return new Response(bytes, {
       status: 200,
       headers: {
-        'content-type': manifest.assets.find((a) => a.url === key)?.mime ?? 'application/octet-stream',
+        'content-type':
+          manifest.assets.find((a) => a.url === key)?.mime ?? 'application/octet-stream',
         'content-length': String(bytes.byteLength),
       },
     });
@@ -84,10 +87,7 @@ function makeFetch(manifest) {
 
 describe('offline cache core manifest validation', () => {
   it('accepts a valid manifest', async () => {
-    const m = await manifest([
-      entry('index.html', 44),
-      entry('assets/main.js', 100),
-    ]);
+    const m = await manifest([entry('index.html', 44), entry('assets/main.js', 100)]);
     expect(m.buildId).toBe('abcdef01');
     expect(m.assetCount ?? m.totalFiles).toBeGreaterThan(0);
   });
@@ -98,13 +98,30 @@ describe('offline cache core manifest validation', () => {
 
   it('rejects non-relative manifest URLs', async () => {
     const m = await manifest([entry('index.html', 4)], [entry('index.html', 4)]);
-    const bad = { ...m, assets: [...m.assets, { url: 'http://example.com/x.js', size: 1, sha256: '0'.repeat(64), mime: 'text/javascript' }] };
+    const bad = {
+      ...m,
+      assets: [
+        ...m.assets,
+        {
+          url: 'http://example.com/x.js',
+          size: 1,
+          sha256: '0'.repeat(64),
+          mime: 'text/javascript',
+        },
+      ],
+    };
     expect(() => normalizeManifest(bad)).toThrow(OfflineError);
   });
 
   it('rejects traversal URLs', async () => {
     const m = await manifest([entry('index.html', 4)], [entry('index.html', 4)]);
-    const bad = { ...m, assets: [...m.assets, { url: '../secret.js', size: 1, sha256: '0'.repeat(64), mime: 'text/javascript' }] };
+    const bad = {
+      ...m,
+      assets: [
+        ...m.assets,
+        { url: '../secret.js', size: 1, sha256: '0'.repeat(64), mime: 'text/javascript' },
+      ],
+    };
     expect(() => normalizeManifest(bad)).toThrow(OfflineError);
   });
 
@@ -117,10 +134,7 @@ describe('offline cache core manifest validation', () => {
 
 describe('offline cache core preparation and verification', () => {
   it('downloads and verifies all assets in order', async () => {
-    const m = await manifest([
-      entry('index.html', 4),
-      entry('assets/main.js', 10),
-    ]);
+    const m = await manifest([entry('index.html', 4), entry('assets/main.js', 10)]);
     const cache = createFakeCache();
     const progress = [];
     const result = await prepareEntries({
@@ -142,10 +156,7 @@ describe('offline cache core preparation and verification', () => {
   });
 
   it('skips already verified assets on resume', async () => {
-    const m = await manifest([
-      entry('index.html', 4),
-      entry('assets/main.js', 10),
-    ]);
+    const m = await manifest([entry('index.html', 4), entry('assets/main.js', 10)]);
     const cache = createFakeCache();
     const fetchImpl = makeFetch(m);
     const result1 = await prepareEntries({
@@ -191,11 +202,16 @@ describe('offline cache core preparation and verification', () => {
   });
 
   it('aborts preparation and throws PREPARATION_CANCELLED', async () => {
-    const m = await manifest([entry('index.html', 4), entry('assets/slow.js', 1000)], [entry('index.html', 4)]);
+    const m = await manifest(
+      [entry('index.html', 4), entry('assets/slow.js', 1000)],
+      [entry('index.html', 4)]
+    );
     const cache = createFakeCache();
     const controller = new AbortController();
     const slowFetch = async () => {
-      await new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }));
+      await new Promise((resolve) =>
+        controller.signal.addEventListener('abort', resolve, { once: true })
+      );
       return new Response(arrayOf(1000));
     };
     const promise = prepareEntries({
@@ -255,12 +271,15 @@ describe('offline cache core preparation and verification', () => {
   });
 
   it('detects missing and corrupt entries', async () => {
-    const m = await manifest([
-      entry('index.html', 4),
-      entry('assets/main.js', 10),
-    ], [entry('index.html', 4)]);
+    const m = await manifest(
+      [entry('index.html', 4), entry('assets/main.js', 10)],
+      [entry('index.html', 4)]
+    );
     const cache = createFakeCache();
-    await cache.put('http://localhost/index.html', new Response(arrayOf(4), { headers: { 'content-type': 'text/javascript' } }));
+    await cache.put(
+      'http://localhost/index.html',
+      new Response(arrayOf(4), { headers: { 'content-type': 'text/javascript' } })
+    );
     const verified = await verifyEntries({
       manifest: m,
       entries: m.assets,
@@ -277,7 +296,13 @@ describe('offline cache core preparation and verification', () => {
 describe('offline cache core persistence helpers', () => {
   it('round-trips offline state', async () => {
     const cache = createFakeCache();
-    const state = { version: '0.9.0', buildId: 'abc', fullReady: true, totalBytes: 123, totalFiles: 2 };
+    const state = {
+      version: '0.9.0',
+      buildId: 'abc',
+      fullReady: true,
+      totalBytes: 123,
+      totalFiles: 2,
+    };
     await writeState(state, cache);
     const read = await readState(cache);
     expect(read.fullReady).toBe(true);
@@ -315,5 +340,10 @@ describe('offline cache core utilities', () => {
     expect(mimeMatches('application/javascript', 'text/javascript')).toBe(true);
     expect(mimeMatches('application/wasm', 'application/wasm')).toBe(true);
     expect(mimeMatches('text/html', 'application/wasm')).toBe(false);
+    expect(mimeMatches('', 'application/vnd.iccprofile')).toBe(true);
+    expect(mimeMatches('', 'application/x-font-type1')).toBe(true);
+    expect(mimeMatches('', 'application/wasm')).toBe(true);
+    expect(mimeMatches('', 'text/html')).toBe(false);
+    expect(mimeMatches('application/vnd.iccprofile', 'application/octet-stream')).toBe(false);
   });
 });

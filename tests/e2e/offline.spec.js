@@ -30,7 +30,7 @@ test.describe('CIPHEREX Phase 10 Offline Support', () => {
     const manifest = await manifestResp.json();
     expect(manifest.buildId).toBeTruthy();
     expect(manifest.assets.length).toBeGreaterThan(0);
-    expect(manifest.shell).toContain('index.html');
+    expect(manifest.shell.some((s) => s.url === 'index.html')).toBe(true);
   });
 
   test('offline panel shows not-prepared state for fresh visitors', async ({ page }) => {

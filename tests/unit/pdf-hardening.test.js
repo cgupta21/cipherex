@@ -111,7 +111,8 @@ describe('Phase 03A QPDF 12.4.3 Security Remediation & Hardening', () => {
     );
   });
 
-  it('handles the exact 25 MiB PDF boundary and rejects 25 MiB + 1', async () => {    const base = buildRichPdf();
+  it('handles the exact 25 MiB PDF boundary and rejects 25 MiB + 1', async () => {
+    const base = buildRichPdf();
     const delta = MAX_PDF_BYTES - base.byteLength;
     const candidate = buildRichPdf({ paddingBytes: Math.max(0, delta - 32) });
     const exactMaxPdf = new Uint8Array(MAX_PDF_BYTES);

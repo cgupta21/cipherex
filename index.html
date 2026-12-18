@@ -3,14 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="theme-color" content="#10110e" />
     <meta name="application-name" content="CIPHEREX" />
-    <meta name="description" content="Privacy-first browser-based file security, encryption, archiving, metadata removal, redaction and digital signatures." />
+    <meta
+      name="description"
+      content="Privacy-first browser-based file security, encryption, archiving, metadata removal, redaction and digital signatures."
+    />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
@@ -53,7 +56,7 @@
             aria-label="Switch to light theme"
             aria-pressed="false"
             title="Switch theme"
->
+          >
             â˜€
           </button>
           <button
@@ -65,7 +68,9 @@
             aria-label="Offline support: Offline not prepared"
             title="Offline support"
           >
-            <span class="offline-indicator" aria-hidden="true"><span id="offline-badge" class="offline-badge" hidden></span></span>
+            <span class="offline-indicator" aria-hidden="true"
+              ><span id="offline-badge" class="offline-badge" hidden></span
+            ></span>
             <span id="offline-toggle-label">Offline</span>
           </button>
         </nav>
@@ -205,7 +210,12 @@
           <div class="eyebrow">OFFLINE SUPPORT</div>
           <h2 id="offline-title">CIPHEREX offline</h2>
         </div>
-        <button id="offline-close" class="icon-button" type="button" aria-label="Close offline panel">
+        <button
+          id="offline-close"
+          class="icon-button"
+          type="button"
+          aria-label="Close offline panel"
+        >
           Ã—
         </button>
       </div>
@@ -239,7 +249,8 @@
     <footer>
       <div class="container footer-inner">
         <span
-          ><span class="dot" aria-hidden="true"></span> Phase 10 · Offline Support, PWA, and Performance Optimization</span
+          ><span class="dot" aria-hidden="true"></span> Phase 10 · Offline Support, PWA, and
+          Performance Optimization</span
         >
         <span>CIPHEREX v0.10.0 &nbsp;·&nbsp; 12 security tools active</span>
       </div>

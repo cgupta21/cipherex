@@ -29,12 +29,12 @@ function normalizeAssetUrl(value) {
     throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset URL.');
   }
   if (value.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
-    throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains a non-relative asset URL.');
+    throw new OfflineError(
+      'INVALID_MANIFEST',
+      'Offline manifest contains a non-relative asset URL.'
+    );
   }
-  const normalized = value
-    .replace(/^\.\//, '')
-    .replace(/^\/+/, '')
-    .replace(/\/+/g, '/');
+  const normalized = value.replace(/^\.\//, '').replace(/^\/+/, '').replace(/\/+/g, '/');
   if (
     normalized.includes('../') ||
     normalized.startsWith('../') ||
@@ -61,14 +61,21 @@ function normalizeEntries(value, expectedKind) {
     const url = normalizeAssetUrl(entry.url);
     const size = entry.size;
     if (!Number.isInteger(size) || size < 0) {
-      throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset size.');
+      throw new OfflineError(
+        'INVALID_MANIFEST',
+        'Offline manifest contains an invalid asset size.'
+      );
     }
     const sha256 = String(entry.sha256 ?? '').toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(sha256)) {
-      throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset hash.');
+      throw new OfflineError(
+        'INVALID_MANIFEST',
+        'Offline manifest contains an invalid asset hash.'
+      );
     }
     const mime = String(entry.mime ?? '');
-    if (!mime || /\s/.test(mime) || mime.length > 120) {
+    const mediaType = mime.split(';')[0].trim().toLowerCase();
+    if (!mediaType || /\s/.test(mediaType) || mime.length > 120) {
       throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid MIME type.');
     }
     return { url, size, sha256, mime, kind: expectedKind };
@@ -82,7 +89,10 @@ export function normalizeManifest(raw) {
   const version = String(raw.version ?? '');
   const buildId = String(raw.buildId ?? '');
   if (!version || !/^[a-f0-9]{8,64}$/i.test(buildId)) {
-    throw new OfflineError('INVALID_MANIFEST', 'Offline manifest is missing its version or build id.');
+    throw new OfflineError(
+      'INVALID_MANIFEST',
+      'Offline manifest is missing its version or build id.'
+    );
   }
   const shell = normalizeEntries(raw.shell, 'shell');
   const assets = normalizeEntries(raw.assets, 'full');
@@ -96,7 +106,10 @@ export function normalizeManifest(raw) {
   }
   for (const url of shellUrls) {
     if (!assetUrls.has(url)) {
-      throw new OfflineError('INVALID_MANIFEST', 'Offline manifest shell asset is missing from the full asset list.');
+      throw new OfflineError(
+        'INVALID_MANIFEST',
+        'Offline manifest shell asset is missing from the full asset list.'
+      );
     }
   }
   if (!assetUrls.has('index.html')) {
@@ -109,7 +122,9 @@ export function normalizeManifest(raw) {
 export function sha256Hex(bytes, subtle) {
   const implementation = subtle ?? globalThis.crypto?.subtle;
   if (!implementation?.digest) {
-    return Promise.reject(new OfflineError('HASH_UNSUPPORTED', 'WebCrypto SHA-256 is unavailable.'));
+    return Promise.reject(
+      new OfflineError('HASH_UNSUPPORTED', 'WebCrypto SHA-256 is unavailable.')
+    );
   }
   return implementation.digest('SHA-256', bytes).then((digest) =>
     Array.from(new Uint8Array(digest))
@@ -118,10 +133,27 @@ export function sha256Hex(bytes, subtle) {
   );
 }
 
+const BINARY_MEDIA_TYPES = new Set([
+  'application/octet-stream',
+  'application/vnd.iccprofile',
+  'application/x-font-type1',
+  'font/ttf',
+  'font/woff2',
+  'application/wasm',
+  'application/manifest+json',
+]);
+
 export function mimeMatches(actual, expected) {
-  const left = String(actual ?? '').split(';')[0].trim().toLowerCase();
-  const right = String(expected ?? '').split(';')[0].trim().toLowerCase();
+  const left = String(actual ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  const right = String(expected ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
   if (left === right) return true;
+  if (!left && BINARY_MEDIA_TYPES.has(right)) return true;
   if (right === 'text/javascript' && left === 'application/javascript') return true;
   if (right === 'application/manifest+json' && left === 'application/json') return true;
   return false;
@@ -153,7 +185,8 @@ export function findShellEntry(manifest, absoluteUrl, baseUrl) {
 
 export async function verifyResponse(response, entry, subtle) {
   if (!response) throw new OfflineError('MISSING_ASSET', 'Cached asset is missing.');
-  if (response.status !== 200) throw new OfflineError('BAD_ASSET_STATUS', 'Cached asset status is invalid.');
+  if (response.status !== 200)
+    throw new OfflineError('BAD_ASSET_STATUS', 'Cached asset status is invalid.');
   if (response.redirected || response.type === 'opaqueredirect') {
     throw new OfflineError('REDIRECTED_ASSET', 'Cached asset was redirected.');
   }
@@ -171,7 +204,8 @@ export async function verifyResponse(response, entry, subtle) {
     throw new OfflineError('BAD_ASSET_LENGTH', 'Cached asset size does not match the manifest.');
   }
   const hash = await sha256Hex(buffer, subtle);
-  if (hash !== entry.sha256) throw new OfflineError('CORRUPT_ASSET', 'Cached asset hash does not match the manifest.');
+  if (hash !== entry.sha256)
+    throw new OfflineError('CORRUPT_ASSET', 'Cached asset hash does not match the manifest.');
   return buffer;
 }
 
@@ -196,7 +230,10 @@ export async function prepareEntries({
   subtle,
 }) {
   if (!manifest || !cacheName || !baseUrl || !cachesImpl) {
-    throw new OfflineError('INVALID_CONFIGURATION', 'Offline preparation is missing required configuration.');
+    throw new OfflineError(
+      'INVALID_CONFIGURATION',
+      'Offline preparation is missing required configuration.'
+    );
   }
   const cache = await cachesImpl.open(cacheName);
   let completedFiles = 0;
@@ -215,16 +252,21 @@ export async function prepareEntries({
       skippedBytes,
       totalFiles,
       totalBytes,
-      percent: totalFiles === 0 ? 0 : Math.round(((completedFiles + skippedFiles) / totalFiles) * 1000) / 10,
+      percent:
+        totalFiles === 0
+          ? 0
+          : Math.round(((completedFiles + skippedFiles) / totalFiles) * 1000) / 10,
       index: index + 1,
     });
   };
 
   for (let index = 0; index < entries.length; index += 1) {
-    if (signal?.aborted) throw new OfflineError('PREPARATION_CANCELLED', 'Offline preparation cancelled.');
+    if (signal?.aborted)
+      throw new OfflineError('PREPARATION_CANCELLED', 'Offline preparation cancelled.');
     const entry = entries[index];
     const absolute = absoluteAssetUrl(entry.url, baseUrl);
-    if (!absolute) throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset URL.');
+    if (!absolute)
+      throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset URL.');
 
     const existing = await cache.match(absolute);
     if (existing) {
@@ -251,21 +293,32 @@ export async function prepareEntries({
       });
     } catch (error) {
       const quota = quotaError(error);
-      throw quota ?? new OfflineError('ASSET_FETCH_FAILED', 'An offline asset could not be downloaded.');
+      throw (
+        quota ?? new OfflineError('ASSET_FETCH_FAILED', 'An offline asset could not be downloaded.')
+      );
     }
     if (!response.ok) {
       throw new OfflineError('ASSET_FETCH_FAILED', 'An offline asset could not be downloaded.');
     }
     if (response.redirected || response.type === 'opaqueredirect' || response.type === 'opaque') {
-      throw new OfflineError('INVALID_ASSET_RESPONSE', 'An offline asset returned an invalid response.');
+      throw new OfflineError(
+        'INVALID_ASSET_RESPONSE',
+        'An offline asset returned an invalid response.'
+      );
     }
     const contentType = response.headers.get('content-type') ?? '';
     if (!mimeMatches(contentType, entry.mime)) {
-      throw new OfflineError('BAD_ASSET_MIME', 'An offline asset MIME type does not match the manifest.');
+      throw new OfflineError(
+        'BAD_ASSET_MIME',
+        'An offline asset MIME type does not match the manifest.'
+      );
     }
     const buffer = new Uint8Array(await response.arrayBuffer());
     if (buffer.byteLength !== entry.size) {
-      throw new OfflineError('BAD_ASSET_LENGTH', 'An offline asset size does not match the manifest.');
+      throw new OfflineError(
+        'BAD_ASSET_LENGTH',
+        'An offline asset size does not match the manifest.'
+      );
     }
     const hash = await sha256Hex(buffer, subtle);
     if (hash !== entry.sha256) {
@@ -283,7 +336,9 @@ export async function prepareEntries({
       await cache.put(absolute, validated);
     } catch (error) {
       const quota = quotaError(error);
-      throw quota ?? new OfflineError('CACHE_WRITE_FAILED', 'An offline asset could not be cached.');
+      throw (
+        quota ?? new OfflineError('CACHE_WRITE_FAILED', 'An offline asset could not be cached.')
+      );
     }
     completedFiles += 1;
     completedBytes += entry.size;
@@ -321,7 +376,10 @@ export async function verifyEntries({
   subtle,
 }) {
   if (!manifest || !cacheName || !baseUrl || !cachesImpl) {
-    throw new OfflineError('INVALID_CONFIGURATION', 'Offline verification is missing required configuration.');
+    throw new OfflineError(
+      'INVALID_CONFIGURATION',
+      'Offline verification is missing required configuration.'
+    );
   }
   const cache = await cachesImpl.open(cacheName);
   let missing = 0;
@@ -372,7 +430,10 @@ export async function writeState(state, cachesImpl = globalThis.caches) {
   );
 }
 
-export async function clearOfflineCaches({ cachesImpl = globalThis.caches, includeMeta = true } = {}) {
+export async function clearOfflineCaches({
+  cachesImpl = globalThis.caches,
+  includeMeta = true,
+} = {}) {
   if (!cachesImpl) return { deleted: 0 };
   const keys = await cachesImpl.keys();
   const targeted = keys.filter(

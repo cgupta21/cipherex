@@ -18,11 +18,11 @@
 
 ## v0.10.0 (after offline + PWA additions)
 
-- Main JavaScript: **164,824 bytes raw / 53.20 kB gzip**.
+- Main JavaScript: **164,898 bytes raw / 53.22 kB gzip**.
 - Main CSS: **20,371 bytes raw / 4.99 kB gzip**.
 - Startup requests: **3** (index.html, JS, CSS) — service worker registered after load, no extra startup request.
-- Full offline cache: **216 assets / 8,032,010 bytes (~7.66 MB)**; app shell: **7 assets**.
-- Offline manifest: `dist/offline-manifest.json`, buildId `6a3eac3824d4681d`.
+- Full offline cache: **216 assets / 8,032,816 bytes (~7.66 MB)**; app shell: **7 assets**.
+- Offline manifest: `dist/offline-manifest.json`, buildId `58799cebbdba0008`.
 
 ## Changes affecting bundle size
 
@@ -35,6 +35,7 @@ Heavy/infrequently used code (PDF.js, QPDF WASM, PDF-LIB, workers) was already l
 ## Resource management
 
 Confirmed retained and cleaned:
+
 - Download blob URLs revoked after use (`revokeActiveDownloadUrl` / `trackedDownloadUrls`).
 - Workers terminated on cancel and operation completion.
 - PDF.js documents disposed; canvas/image bitmaps released.
@@ -45,14 +46,14 @@ No guaranteed JavaScript memory erasure is claimed.
 
 ## Before/After summary
 
-| Metric | v0.9.0 baseline | v0.10.0 |
-|---|---|---|
-| Main JS raw | 154,551 B | 164,824 B |
-| Main JS gzip | ~50.22 kB | 53.20 kB |
-| Main CSS raw | 17,830 B | 20,371 B |
-| Startup requests | 3 | 3 |
-| DOMContentLoaded | ~190 ms | ~190 ms (unchanged) |
-| Full offline cache | N/A | 216 files / ~7.66 MB |
-| PWA / offline support | none | service worker + manifest + install |
+| Metric                | v0.9.0 baseline | v0.10.0                             |
+| --------------------- | --------------- | ----------------------------------- |
+| Main JS raw           | 154,551 B       | 164,898 B                          |
+| Main JS gzip          | ~50.22 kB       | 53.22 kB                           |
+| Main CSS raw          | 17,830 B        | 20,371 B                           |
+| Startup requests      | 3               | 3                                  |
+| DOMContentLoaded      | ~190 ms         | ~190 ms (unchanged)                |
+| Full offline cache    | N/A             | 216 files / ~7.66 MB               |
+| PWA / offline support | none            | service worker + manifest + install |
 
 Cryptographic parameters (PBKDF2 iterations, algorithms, file validation, archive safeguards, redaction verification) were not weakened for performance.
