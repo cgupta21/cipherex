@@ -11,8 +11,11 @@ Repository: https://github.com/cgupta21/cipherex
 Phase 11 performed a comprehensive AI-assisted internal security audit of
 CIPHEREX and implemented remediation for every confirmed finding, with
 regression tests and updated security documentation. No Critical or High
-findings were confirmed. Nine defects were confirmed and fixed (4 Medium, 5
-Low), plus two informational documentation/release-hygiene issues.
+findings were confirmed. Ten defects were confirmed and fixed (4 Medium, 6
+Low), plus two informational documentation/release-hygiene issues. The Low
+availability defect CX-SEC-11-12 was discovered during production deployment
+verification (Cloudflare redirects `/index.html` to `/`) and fixed before
+final release verification.
 
 Full details:
 
@@ -48,6 +51,13 @@ Full details:
   non-retained CIPHEREX caches, claims clients, and promotes state.
   `matchRetainedAsset()` serves previous-build non-navigation assets;
   `refreshCachedUrls()` includes retained caches with a buildId guard.
+- **Redirect-safe offline shell bootstrap** (`public/offline-core.js`,
+  `public/sw.js`): added `assetFetchUrl()` so the canonical `index.html` entry
+  is fetched from the same-origin scope root (`./`) while cached under
+  `index.html`; this avoids Cloudflare Pages' `/index.html` → `/` `308`
+  redirect. Redirect, opaque, MIME, size, SHA-256, and header verification are
+  unchanged. Production smoke now requires `navigator.serviceWorker.ready` and
+  the expected fresh-visitor offline status.
 - **ZIP hardening** (`src/archive/zip-engine.js`): null-prototype entry map so
   `__proto__` entries round-trip safely; Unicode NFC normalization for
   duplicate/case-collision checks in create and inspect paths.
@@ -75,7 +85,7 @@ or removed. No dependency versions changed.
 | Critical      | 0     | —      |
 | High          | 0     | —      |
 | Medium        | 4     | Fixed  |
-| Low           | 5     | Fixed  |
+| Low           | 6     | Fixed  |
 | Informational | 2     | Fixed  |
 
 See `docs/SECURITY-FINDINGS.md` for full IDs, root causes, attack conditions,
@@ -83,13 +93,13 @@ impact, reproduction, remediation, and regression-test references.
 
 ## Test and Verification Results (Local)
 
-- Unit/integration tests: **138/138 passing** (Vitest, 20 files; baseline 127
-  - 11 new regression tests).
+- Unit/integration tests: **142/142 passing** (Vitest, 20 files; baseline 127
+  - 15 new regression tests).
 - Local Playwright (Chromium, Firefox, WebKit): **129/129 passing** (43 per
   browser), 0 failures/retries.
-- Production smoke baseline: **36/36** (12 tests x 3 browsers) — verified
-  against the deployed v0.11.0 release (see deployment section below).
-- Combined coverage: **303/303** (138 unit + 129 local browser + 36 production
+- Production smoke: **36/36** (12 tests x 3 browsers) - verified against the
+  deployed v0.11.0 release (see deployment section below).
+- Combined coverage: **307/307** (142 unit + 129 local browser + 36 production
   smoke).
 - ESLint: clean.
 - Prettier `format:check`: clean.
@@ -104,14 +114,14 @@ impact, reproduction, remediation, and regression-test references.
 
 ## Build and Performance Measurements
 
-- Local buildId: `329ec91329079d8e` (deployed buildId recorded below).
-- Offline manifest: **216 assets / 8,034,415 bytes (~7.66 MiB)**, shell 7
+- Local buildId: `713cf97b168bbb93` (deployed buildId recorded below).
+- Offline manifest: **216 assets / 8,035,051 bytes (~7.66 MiB)**, shell 7
   assets, version `0.11.0`.
 - Main JS: **165,346 B raw / 53.48 kB gzip** (`index-DOknBItk.js`), +448 B raw
   vs v0.10.0.
 - Main CSS: **20,371 B raw / 4.99 kB gzip** (`index-C2PGWTqQ.css`), unchanged.
 - Startup requests: 3 (index.html, JS, CSS).
-- Local Chromium run: DOMContentLoaded 99 ms, load 100 ms, FCP 132 ms, LCP
+- Local Chromium run: DOMContentLoaded 100 ms, load 102 ms, FCP 132 ms, LCP
   132 ms, initial transfer ~59.1 kB.
 - Heavy modules remain lazy-loaded; no new runtime dependencies.
 

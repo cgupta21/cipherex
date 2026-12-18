@@ -23,12 +23,13 @@ vulnerability.
 | CX-SEC-11-09 | Low           | Generated PDF owner password was 24 characters, not documented 32   | Fixed  |
 | CX-SEC-11-10 | Informational | Security documentation inaccuracies (`connect-src`, dependencies)   | Fixed  |
 | CX-SEC-11-11 | Informational | Stale lockfile root version and pre-existing formatting drift       | Fixed  |
+| CX-SEC-11-12 | Low           | Offline shell bootstrap failed on hosts redirecting `/index.html`   | Fixed  |
 
-Confirmed Critical findings: **0**  
-Confirmed High findings: **0**  
-Confirmed Medium findings: **4**  
-Confirmed Low findings: **5**  
-Informational findings: **2**
+- Confirmed Critical findings: **0**
+- Confirmed High findings: **0**
+- Confirmed Medium findings: **4**
+- Confirmed Low findings: **6**
+- Informational findings: **2**
 
 No encrypted-file format, cryptographic primitive, KDF parameter, CSP
 allowance, or test assertion was weakened or removed during remediation.
@@ -295,7 +296,7 @@ controller, type)`. `APPLY_UPDATE` is sent to the waiting worker. The worker
   URL-safe owner password test.
 - **Status**: Fixed.
 
-## CX-SEC-11-10 — Security documentation inaccuracies
+## CX-SEC-11-10 - Security documentation inaccuracies
 
 - **Severity**: Informational (no direct exploitability)
 - **Location**: `docs/SECURITY-THREAT-MODEL.md`, `docs/ARCHITECTURE.md`,
@@ -342,6 +343,50 @@ controller, type)`. `APPLY_UPDATE` is sent to the waiting worker. The worker
 - **Regression tests**: `npm run format:check`, `npm run lint`, full
   `npm audit`, and `git diff --check` in Phase 11 verification.
 - **Status**: Fixed.
+
+## CX-SEC-11-12 - Offline shell bootstrap failed on hosts redirecting `/index.html`
+
+- **Severity**: Low (availability/reliability defect; no confidentiality or
+  integrity impact)
+- **Location**: `public/offline-core.js` (`assetFetchUrl`, `prepareEntries`)
+  and `public/sw.js` (`handleFetch`)
+- **Root cause**: The offline manifest's canonical shell URL is `index.html`.
+  Cloudflare Pages (the production host) normalizes requests for
+  `/index.html` to `/` with an HTTP `308` redirect. The service worker and
+  offline preparation code correctly reject redirected asset responses, so
+  service-worker installation and full offline preparation aborted in
+  production. Local `vite preview` served `/index.html` directly with `200`,
+  so local browser tests did not expose the mismatch, and the Phase 10
+  production smoke test only checked that the offline panel was visible rather
+  than that the service worker became ready.
+- **Attack conditions**: None directly. The defect triggers on any static host
+  that normalizes `/index.html` to the scope root; it was discovered during
+  Phase 11 production deployment verification.
+- **Impact**: Offline mode was unavailable on the deployed production site
+  (service-worker registration did not become active; the UI reported offline
+  support unavailable). Fail-closed redirect rejection worked as designed; no
+  unverified content was cached or served.
+- **Reproduction**: An uncached request to
+  `https://cipherex.pages.dev/index.html` returns `308` with `Location: /`.
+  In the deployed baseline, `navigator.serviceWorker.ready` did not resolve and
+  the registration disappeared after installation failed. The strengthened
+  production smoke test now fails if the service worker does not become ready.
+- **Remediation**: Added `assetFetchUrl()` to map only the canonical
+  `index.html` manifest entry to the same-origin scope root (`./`) for fetching,
+  while keeping the canonical cache key `index.html` and existing verification
+  behavior. `prepareEntries()` and the service-worker fetch path use the alias;
+  redirect, opaque-response, MIME, size, SHA-256, and security-header checks are
+  unchanged. The production smoke test now requires
+  `navigator.serviceWorker.ready` and the expected "Offline not prepared"
+  status for a fresh visitor.
+- **Regression tests**: `tests/unit/offline-cache.test.js` - "fetches
+  index.html from the scope root while caching the canonical shell URL" and
+  "rejects a redirected root document response for index.html";
+  `tests/unit/sw-update-handoff.test.js` - "fetches the root document for
+  index.html and caches the canonical shell URL" and "rejects a redirected root
+  document response in the service worker"; strengthened production smoke test
+  in `tests/e2e/production-smoke.spec.js`.
+- **Status**: Fixed and verified on the deployed production site.
 
 ---
 

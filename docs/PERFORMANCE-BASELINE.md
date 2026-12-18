@@ -29,11 +29,11 @@
 - Main JavaScript: **165,346 bytes raw / 53.48 kB gzip** (`index-DOknBItk.js`).
 - Main CSS: **20,371 bytes raw / 4.99 kB gzip** (`index-C2PGWTqQ.css`).
 - Startup requests: **3** (index.html, JS, CSS); service worker registers after load with no additional startup request.
-- DOMContentLoaded: **99 ms**; load event: **100 ms**; FCP: **132 ms**; LCP: **132 ms**.
+- DOMContentLoaded: **100 ms**; load event: **102 ms**; FCP: **132 ms**; LCP: **132 ms**.
 - Total initial transfer (performance resource timing): **~59.1 kB** including document, JS, and CSS.
-- Full offline cache: **216 assets / 8,034,415 bytes (~7.66 MiB)**; app shell: **7 assets**.
-- Offline manifest: `dist/offline-manifest.json`, buildId `329ec91329079d8e` (local build; deployed build may differ by minor build-environment normalization and is verified independently by production smoke tests).
-- Phase 11 deltas vs v0.10.0: main JS **+448 bytes raw (+0.26 kB gzip)** from offline update-handoff/active-client/header handling; CSS unchanged; offline manifest **+1,599 bytes** from updated service-worker/offline-core/app-shell assets. No new dependencies.
+- Full offline cache: **216 assets / 8,035,051 bytes (~7.66 MiB)**; app shell: **7 assets**.
+- Offline manifest: `dist/offline-manifest.json`, buildId `713cf97b168bbb93` (local build; deployed build may differ by minor build-environment normalization and is verified independently by production smoke tests).
+- Phase 11 deltas vs v0.10.0: main JS **+448 bytes raw (+0.26 kB gzip)** from offline update-handoff/active-client/header handling; CSS unchanged; offline manifest **+2,235 bytes** from updated service-worker/offline-core/app-shell assets, including redirect-safe root-document fetching. No new dependencies.
 
 ## Changes affecting bundle size
 
@@ -63,8 +63,8 @@ No guaranteed JavaScript memory erasure is claimed.
 | Main JS gzip          | ~50.22 kB       | 53.22 kB                            | 53.48 kB                       |
 | Main CSS raw          | 17,830 B        | 20,371 B                            | 20,371 B                       |
 | Startup requests      | 3               | 3                                   | 3                              |
-| DOMContentLoaded      | ~190 ms         | ~190 ms (unchanged)                 | 99 ms (local run)              |
-| Full offline cache    | N/A             | 216 files / ~7.66 MB                | 216 files / 8,034,415 B        |
+| DOMContentLoaded      | ~190 ms         | ~190 ms (unchanged)                 | 100 ms (local run)             |
+| Full offline cache    | N/A             | 216 files / ~7.66 MB                | 216 files / 8,035,051 B        |
 | PWA / offline support | none            | service worker + manifest + install | unchanged + security hardening |
 
 Cryptographic parameters (PBKDF2 iterations, algorithms, file validation, archive safeguards, redaction verification) were not weakened for performance.

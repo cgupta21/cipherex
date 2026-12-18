@@ -23,11 +23,13 @@ ZIP/archive/batch handling, password/hash engines, service-worker/offline
 security, frontend XSS/DOM handling, privacy/storage boundaries, dependency
 supply chain, and production headers/assets.
 
-The audit confirmed **9 security/privacy defects** (4 Medium, 5 Low) and **2
-informational hygiene/documentation issues**; no Critical or High findings were
-confirmed. All 9 defects were remediated with regression tests, and the
-informational issues were corrected. False positives and accepted design
-decisions are documented in `docs/SECURITY-FINDINGS.md`.
+The audit confirmed **10 defects** (4 Medium, 6 Low) and **2 informational
+hygiene/documentation issues**; no Critical or High findings were confirmed.
+All 10 defects were remediated with regression tests, and the informational
+issues were corrected. One Low availability defect (CX-SEC-11-12) was found
+during production deployment verification and fixed before final release
+verification. False positives and accepted design decisions are documented in
+`docs/SECURITY-FINDINGS.md`.
 
 Key remediations:
 
@@ -48,7 +50,11 @@ Key remediations:
 8. ZIP entry maps use a null prototype and duplicate/collision checks normalize
    Unicode NFC.
 9. Generated PDF owner passwords are now the documented 32 characters.
-10. Security documentation, lockfile version metadata, and formatting were
+10. Offline shell installation maps the canonical `index.html` entry to a
+    same-origin scope-root fetch when a host redirects `/index.html` to `/`,
+    while still rejecting redirected, wrong-MIME, wrong-size, or wrong-hash
+    responses.
+11. Security documentation, lockfile version metadata, and formatting were
     corrected without weakening CSP, cryptography, validation, or tests.
 
 No encrypted-file format change, cryptographic primitive change, KDF parameter
@@ -67,11 +73,11 @@ disablement occurred.
 | PDF / QPDF WASM                 | `src/pdf/qpdf-engine.js`, `src/workers/pdf.worker.js`, `src/metadata/pdf-metadata.js`, PDF tests         | CX-SEC-11-09 fixed; no other defect                         |
 | ZIP / archives / batch          | `src/archive/zip-engine.js`, `src/workers/archive.worker.js`, `src/batch/batch-engine.js`, archive tests | CX-SEC-11-08 fixed                                          |
 | Password and hash engines       | `src/password/password-engine.js`, `src/hash/hash-engine.js`, `src/workers/hash.worker.js`, tests        | No defect found                                             |
-| Service worker / offline cache  | `public/sw.js`, `public/offline-core.js`, `src/ui/offline-ui.js`, offline/update tests, offline E2E      | CX-SEC-11-01/02/04/05/06/07 fixed                           |
+| Service worker / offline cache  | `public/sw.js`, `public/offline-core.js`, `src/ui/offline-ui.js`, offline/update tests, offline E2E      | CX-SEC-11-01/02/04/05/06/07/12 fixed                        |
 | Frontend XSS / DOM              | `src/ui/*.js`, `src/core/*.js`, `index.html`, CSP meta/header, DOM sink scan                             | No XSS sink or injection defect found                       |
 | Privacy and browser storage     | `theme.js`, `state.js`, `guards.js`, offline UI, production storage smoke tests                          | Only `cipherex-theme` persisted; no sensitive storage found |
 | Dependencies / supply chain     | `package.json`, `package-lock.json`, full `npm audit`, registry/integrity review                         | 0 vulnerabilities; no dependency changes                    |
-| Production headers/assets       | `public/_headers`, `vite.config.js`, `dist/offline-manifest.json`, live deployment checks                | Headers/asset integrity verified; see deployment section    |
+| Production headers/assets       | `public/_headers`, `vite.config.js`, `dist/offline-manifest.json`, live deployment checks                | Headers/asset integrity verified; CX-SEC-11-12 fixed        |
 | Documentation / release hygiene | `README.md`, `docs/*.md`, `package-lock.json`, Prettier/ESLint                                           | CX-SEC-11-10/11 fixed                                       |
 
 ### Method
@@ -91,19 +97,23 @@ disablement occurred.
   Playwright suite across Chromium/Firefox/WebKit, production build, full
   `npm audit` (not only `--omit=dev`), `git diff --check`, and production
   smoke/header/asset/offline verification.
+- Deployment verification exercised real service-worker registration, full
+  offline preparation, and offline reload on production in one Chromium
+  session; this uncovered CX-SEC-11-12 (host `/index.html` redirect), which was
+  fixed and re-verified.
 - Did not attack the shared production site with intrusive or resource-heavy
   testing; adversarial cases were exercised locally with synthetic fixtures.
 
 ## Findings by Severity
 
-| Severity      | Count  | IDs                                                                  |
-| ------------- | ------ | -------------------------------------------------------------------- |
-| Critical      | 0      | —                                                                    |
-| High          | 0      | —                                                                    |
-| Medium        | 4      | CX-SEC-11-01, CX-SEC-11-02, CX-SEC-11-03, CX-SEC-11-04               |
-| Low           | 5      | CX-SEC-11-05, CX-SEC-11-06, CX-SEC-11-07, CX-SEC-11-08, CX-SEC-11-09 |
-| Informational | 2      | CX-SEC-11-10, CX-SEC-11-11                                           |
-| **Total**     | **11** |                                                                      |
+| Severity      | Count  | IDs                                                                                |
+| ------------- | ------ | ---------------------------------------------------------------------------------- |
+| Critical      | 0      | —                                                                                  |
+| High          | 0      | —                                                                                  |
+| Medium        | 4      | CX-SEC-11-01, CX-SEC-11-02, CX-SEC-11-03, CX-SEC-11-04                             |
+| Low           | 6      | CX-SEC-11-05, CX-SEC-11-06, CX-SEC-11-07, CX-SEC-11-08, CX-SEC-11-09, CX-SEC-11-12 |
+| Informational | 2      | CX-SEC-11-10, CX-SEC-11-11                                                         |
+| **Total**     | **12** |                                                                                    |
 
 Detailed root cause, attack conditions, impact, reproduction, remediation,
 regression tests, and status for every finding are in
@@ -138,8 +148,15 @@ regression tests, and status for every finding are in
 - **CX-SEC-11-08** — ZIP `__proto__` entry map and missing Unicode NFC
   collision normalization. Fixed with a null-prototype map and NFC
   normalization in create/inspect paths.
-- **CX-SEC-11-09** — Generated PDF owner password was 24 characters despite
+- **CX-SEC-11-09** - Generated PDF owner password was 24 characters despite
   documented 32. Fixed to 32 CSPRNG bytes / 32 URL-safe characters.
+- **CX-SEC-11-12** - Cloudflare Pages redirects `/index.html` to `/` with
+  `308`, causing fail-closed rejection during service-worker shell install and
+  disabling offline mode in production (also present in the v0.10.0 baseline).
+  Fixed by fetching the scope root for the canonical `index.html` entry while
+  caching under `index.html` and preserving redirect/MIME/size/hash checks.
+  Production smoke now asserts `navigator.serviceWorker.ready` and fresh
+  offline status.
 
 ### Informational
 
@@ -197,13 +214,17 @@ All informational items are **Fixed**. Details and test names are in
 
 Regression tests added/extended in Phase 11:
 
-- `tests/unit/sw-update-handoff.test.js` — expanded from 2 to 9 tests:
+- `tests/unit/sw-update-handoff.test.js` - expanded from 2 to 11 tests:
   activation retention/pruning, non-pending activation, retained fallback,
   fail-closed crypto error, hash mismatch rejection, header preservation on
   fetch and cache hits, per-client active-operation race, apply
-  acknowledgement, and waiting-worker message routing.
-- `tests/unit/offline-cache.test.js` — 17 tests including security-header
-  preservation and `application/manifest+json` empty-MIME rejection.
+  acknowledgement, waiting-worker message routing, root-document fetch alias,
+  and redirected-root rejection.
+- `tests/unit/offline-cache.test.js` - 19 tests including security-header
+  preservation, `application/manifest+json` empty-MIME rejection, root-document
+  fetch alias, and redirected-root rejection.
+- `tests/e2e/production-smoke.spec.js` - offline readiness test now requires
+  `navigator.serviceWorker.ready` and the expected fresh-visitor status.
 - `tests/unit/archive.test.js` — 7 tests including `__proto__` round-trip and
   NFC/NFD duplicate rejection.
 - `tests/unit/pdf-security.test.js` — 8 tests including 32-character owner
@@ -246,17 +267,18 @@ methodology as `docs/PERFORMANCE-BASELINE.md`:
   vs v0.10.0).
 - Main CSS: **20,371 bytes raw / 4.99 kB gzip** (unchanged).
 - Startup requests: **3** (index.html, JS, CSS); no new startup requests.
-- Local run: DOMContentLoaded **99 ms**, load **100 ms**, FCP **132 ms**,
+- Local run: DOMContentLoaded **100 ms**, load **102 ms**, FCP **132 ms**,
   LCP **132 ms**, initial resource transfer **~59.1 kB**.
-- Offline manifest: **216 assets / 8,034,415 bytes (~7.66 MiB)**, shell **7
-  assets**, local buildId `329ec91329079d8e` (`+1,599 bytes` vs v0.10.0 from
-  hardened service worker/offline core and footer/version updates).
+- Offline manifest: **216 assets / 8,035,051 bytes (~7.66 MiB)**, shell **7
+  assets**, local buildId `713cf97b168bbb93` (`+2,235 bytes` vs v0.10.0 from
+  hardened service worker/offline core, redirect-safe root-document fetch, and
+  footer/version updates).
 - Heavy modules (PDF.js, QPDF WASM, PDF-lib) remain lazy-loaded; cryptographic
   parameters and limits are unchanged.
 
 ## Verification Results (Local)
 
-- `npm test` (Vitest): **138/138 passing** across **20 files**.
+- `npm test` (Vitest): **142/142 passing** across **20 files**.
 - `npm run lint` (ESLint): clean.
 - `npm run format:check` (Prettier): clean.
 - `npm run build` (Vite): succeeds.
@@ -264,8 +286,7 @@ methodology as `docs/PERFORMANCE-BASELINE.md`:
 - `git diff --check`: clean.
 - Local Playwright (Chromium, Firefox, WebKit): **129/129 passing** (43 per
   browser), 0 failures/retries.
-- Combined local + production smoke baseline: **303/303** once the 36
-  production smoke tests pass on the deployed release (138 unit + 129 local
+- Combined local + production coverage: **307/307** (142 unit + 129 local
   browser + 36 production smoke).
 
 ## Residual Risks
@@ -316,10 +337,11 @@ methodology as `docs/PERFORMANCE-BASELINE.md`:
 
 ## Release Readiness Recommendation
 
-**Ready for release as `v0.11.0`** once the Phase 11 commit is pushed and the
-production deployment is verified (see `docs/PHASE-11-REPORT.md` for the live
-verification record). All confirmed findings are fixed with regression tests;
-local formatting, lint, unit/integration, browser, build, and full dependency
-audits pass. No Critical/High findings remain known. This recommendation is
-bounded by the residual risks above and does not constitute a claim of being
+**Ready for release as `v0.11.0`** with the Phase 11 commit and production
+deployment verified (see `docs/PHASE-11-REPORT.md` for the live verification
+record). All confirmed findings are fixed with regression tests; local
+formatting, lint, unit/integration, browser, build, and full dependency audits
+pass, and production smoke plus real offline verification pass. No
+Critical/High findings remain known. This recommendation is bounded by the
+residual risks above and does not constitute a claim of being
 vulnerability-free.

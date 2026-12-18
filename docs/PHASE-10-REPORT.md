@@ -64,3 +64,14 @@ Install UI is shown only when the browser fires `beforeinstallprompt`. Standalon
 
 - Independent review of service worker fetch policy and cache-security boundary.
 - Penetration test of cache poisoning / MIME confusion edge cases.
+
+## Phase 11 addendum
+
+Production deployment verification for Phase 11 found that Cloudflare Pages
+redirects `/index.html` to `/` with `308`, which caused the fail-closed service
+worker shell installation to abort in the v0.10.0 baseline. Fixed in v0.11.0 as
+CX-SEC-11-12 by fetching the canonical `index.html` entry from the scope root
+while caching under `index.html` and retaining all redirect/integrity checks;
+the production smoke test now asserts service-worker readiness. See
+[PHASE-11-REPORT.md](PHASE-11-REPORT.md) and
+[SECURITY-FINDINGS.md](SECURITY-FINDINGS.md).

@@ -201,6 +201,23 @@ export function absoluteAssetUrl(url, baseUrl) {
   }
 }
 
+// Static hosts commonly normalize `/index.html` to the scope root with a
+// redirect. Fetch the root document for the canonical `index.html` manifest
+// entry while keeping the cache key as `index.html`. Redirected responses are
+// still rejected; only the requested same-origin URL differs.
+export function assetFetchUrl(url, baseUrl) {
+  const absolute = absoluteAssetUrl(url, baseUrl);
+  if (!absolute) return null;
+  if (url === 'index.html') {
+    try {
+      return new URL('./', baseUrl).href;
+    } catch {
+      return null;
+    }
+  }
+  return absolute;
+}
+
 export function findManifestEntry(manifest, absoluteUrl, baseUrl) {
   const target = absoluteAssetUrl(absoluteUrl, baseUrl);
   if (!target) return null;
@@ -299,7 +316,8 @@ export async function prepareEntries({
       throw new OfflineError('PREPARATION_CANCELLED', 'Offline preparation cancelled.');
     const entry = entries[index];
     const absolute = absoluteAssetUrl(entry.url, baseUrl);
-    if (!absolute)
+    const fetchUrl = assetFetchUrl(entry.url, baseUrl);
+    if (!absolute || !fetchUrl)
       throw new OfflineError('INVALID_MANIFEST', 'Offline manifest contains an invalid asset URL.');
 
     const existing = await cache.match(absolute);
@@ -320,7 +338,7 @@ export async function prepareEntries({
     report('downloading', index);
     let response;
     try {
-      response = await fetchImpl(absolute, {
+      response = await fetchImpl(fetchUrl, {
         cache: 'no-store',
         credentials: 'same-origin',
         mode: 'cors',

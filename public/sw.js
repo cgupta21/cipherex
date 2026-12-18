@@ -2,6 +2,7 @@
 
 import {
   OfflineError,
+  assetFetchUrl,
   buildAssetHeaders,
   clearOfflineCaches,
   findManifestEntry,
@@ -532,7 +533,12 @@ async function handleFetch(request, url) {
     const cached = await matchAsset(manifest, url.href);
     if (cached) return cached;
     try {
-      const response = await fetch(request, { cache: 'no-store', credentials: 'same-origin' });
+      const fetchUrl = assetFetchUrl(entry.url, self.location.href);
+      if (!fetchUrl) return offlineResponse();
+      const response =
+        fetchUrl === url.href
+          ? await fetch(request, { cache: 'no-store', credentials: 'same-origin' })
+          : await fetch(fetchUrl, { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) return offlineResponse();
       if (response.redirected || response.type === 'opaqueredirect' || response.type === 'opaque') {
         return offlineResponse();

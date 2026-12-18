@@ -799,8 +799,29 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     await page.locator('#offline-toggle').click();
     await expect(page.locator('#offline-panel')).toBeVisible();
 
+    const swReady = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let settled = false;
+          const finish = (value) => {
+            if (!settled) {
+              settled = true;
+              resolve(value);
+            }
+          };
+          navigator.serviceWorker.ready.then(
+            () => finish(true),
+            () => finish(false)
+          );
+          setTimeout(() => finish(false), 15000);
+        })
+    );
+    expect(swReady).toBe(true);
+
     // Fresh visitor: shell cached after install, full offline not ready until prepared
-    await expect(page.locator('#offline-status')).toBeVisible();
+    await expect(page.locator('#offline-status')).toContainText('Offline not prepared', {
+      timeout: 15000,
+    });
   });
 
   test('confirms no sensitive user data enters any browser storage in production', async ({

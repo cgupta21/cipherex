@@ -19,6 +19,7 @@ CIPHEREX v0.11.0 supports offline operation through a production service worker 
 
 - `app`, `version`, `buildId` (16-hex SHA-256 of all asset URLs+sizes+hashes).
 - `shell`: app-shell assets required for startup (`index.html`, entry JS/CSS, logo, manifest, offline-core, icons).
+- Host URL normalization: the canonical `index.html` entry is fetched from the same-origin scope root (`./`) because static hosts such as Cloudflare Pages redirect `/index.html` to `/`; it is still cached under the canonical `index.html` key and redirect responses are still rejected.
 - `assets`: every explicit static resource required for full offline operation, each with `url`, `size`, `sha256`, and `mime`.
 
 Covered resource classes:
@@ -40,7 +41,7 @@ Registered on secure contexts (HTTPS/localhost) in production. Scope `./`, type 
 
 ### Install
 
-Precaches the app shell (`cipherex-shell-<buildId>`) using the same verification as full preparation. Install does **not** promote offline state; state promotion happens on activation so an active previous-build worker and open tabs keep their current build state until handoff.
+Precaches the app shell (`cipherex-shell-<buildId>`) using the same verification as full preparation. The canonical `index.html` entry is fetched from the scope root via `assetFetchUrl()` to avoid host `/index.html` → `/` redirects, while caching under `index.html`; redirects remain rejected. Install does **not** promote offline state; state promotion happens on activation so an active previous-build worker and open tabs keep their current build state until handoff.
 
 ### Runtime fetch handling
 

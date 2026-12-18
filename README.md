@@ -47,14 +47,14 @@ Privacy-first browser-based file security and protection application.
 - Production service worker with a build-generated, revisioned manifest of approved static assets (HTML/CSS/JS, fonts, branding, crypto/hash/metadata/archive/signature/PDF workers, QPDF WASM, PDF.js CMaps/fonts/ICC/WASM, PDF-LIB).
 - Full offline mode: explicit enable, byte/file progress, cancel + retry, cache-integrity verification before readiness.
 - Cache security: only allowlisted same-origin application assets are cached; user files, passwords, keys, signatures, redacted documents, and processing outputs are never cached.
-- Phase 11 hardening: fail-closed runtime SHA-256 verification; allowlisted production security headers preserved on cached/offline responses; empty-MIME tolerance narrowed to binary allowlist types; per-client active-operation tracking across tabs; update apply routed to the waiting worker with acknowledgement; previous-build caches retained across activation for open tabs while older caches are pruned.
+- Phase 11 hardening: fail-closed runtime SHA-256 verification; allowlisted production security headers preserved on cached/offline responses; empty-MIME tolerance narrowed to binary allowlist types; per-client active-operation tracking across tabs; update apply routed to the waiting worker with acknowledgement; previous-build caches retained across activation for open tabs while older caches are pruned; canonical `index.html` fetched from the scope root to avoid host `/index.html` → `/` redirects while still rejecting redirected asset responses.
 - Safe versioned updates (no forced reload during active operations), PWA web app manifest, standard + maskable icons, install prompt via `beforeinstallprompt`.
 - See `docs/OFFLINE-ARCHITECTURE.md` and `docs/PERFORMANCE-BASELINE.md`.
 
 ## Security Audit (Phase 11, `v0.11.0`)
 
 - Comprehensive AI-assisted internal security audit across container crypto, ECDSA signatures, permanent redaction, PDF/WASM, ZIP/archive/batch, password/hash, service worker/offline security, frontend XSS/DOM, privacy/storage, dependencies/supply chain, and production headers/assets.
-- **9 confirmed defects fixed** (4 Medium, 5 Low) with regression tests; 2 informational documentation/hygiene items fixed; 0 Critical/High findings confirmed. False positives and accepted design decisions are documented.
+- **10 confirmed defects fixed** (4 Medium, 6 Low) with regression tests; 2 informational documentation/hygiene items fixed; 0 Critical/High findings confirmed. One Low availability defect (`CX-SEC-11-12`: host `/index.html` redirect breaking service-worker installation) was found during production deployment verification and fixed. False positives and accepted design decisions are documented.
 - Not an independent third-party certification or penetration test; CIPHEREX is not claimed to be vulnerability-free.
 - See [docs/SECURITY-AUDIT-REPORT.md](docs/SECURITY-AUDIT-REPORT.md), [docs/SECURITY-FINDINGS.md](docs/SECURITY-FINDINGS.md), [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md), and [SECURITY.md](SECURITY.md).
 
@@ -80,13 +80,13 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 ## Current Verification Status
 
 - **Phase 11 Verification (`v0.11.0`)**:
-  - `138/138` unit & integration tests (Vitest, `20` files; baseline `127/127` + 11 new regression tests).
+  - `142/142` unit & integration tests (Vitest, `20` files; baseline `127/127` + 15 new regression tests).
   - `129/129` local Playwright scenarios (`43/43` Chromium, `43/43` Firefox, `43/43` WebKit), 0 failures/retries.
   - `36/36` production Playwright smoke tests on `https://cipherex.pages.dev/` (deployment verification details in [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md)).
-  - Combined local + production coverage: `303/303` (138 unit + 129 local browser + 36 production smoke).
+  - Combined local + production coverage: `307/307` (142 unit + 129 local browser + 36 production smoke).
   - `format:check`, `lint`, `build`, `git diff --check`: clean/passing. Full `npm audit`: `0` vulnerabilities.
   - Production live version, buildId, uncached asset SHA-256/size/MIME integrity, security headers, and real offline production functionality recorded in [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md).
-  - Performance: main JS `165,346 B raw / 53.48 kB gzip`; CSS `20,371 B raw / 4.99 kB gzip`; offline manifest `216` assets / `8,034,415 B`.
+  - Performance: main JS `165,346 B raw / 53.48 kB gzip`; CSS `20,371 B raw / 4.99 kB gzip`; offline manifest `216` assets / `8,035,051 B`.
 - **Phase 10 Verification (`v0.10.0`)**:
   - `127/127` unit & integration tests (`19` files), `129/129` local Playwright tests, `36/36` production smoke tests on buildId `82ade97ff11d0d1e`; see [docs/PHASE-10-REPORT.md](docs/PHASE-10-REPORT.md).
 - **Phase 09 Verification (`v0.9.0`)**: **`256/256`** combined verified coverage (`109/109` Vitest + `117/117` local Playwright + `30/30` production smoke); deployment verified with `209/209` live asset SHA-256 matches. See [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md).

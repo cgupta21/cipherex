@@ -45,6 +45,7 @@ function createCacheStore() {
 }
 
 const APP_BODY = new TextEncoder().encode('console.log(1)');
+const SHELL_HTML = new TextEncoder().encode('<html></html>');
 
 function buildManifest(buildId) {
   const asset = (url, mime, body) => ({
@@ -54,7 +55,7 @@ function buildManifest(buildId) {
     mime,
   });
   const assets = [
-    asset('index.html', 'text/html; charset=utf-8', new TextEncoder().encode('<html></html>')),
+    asset('index.html', 'text/html; charset=utf-8', SHELL_HTML),
     asset('assets/app.js', 'text/javascript; charset=utf-8', APP_BODY),
   ];
   return {
@@ -322,6 +323,74 @@ describe('service worker update handoff', () => {
 
     await loadSW();
     const response = await dispatchFetch(listeners, new Request('https://app.test/assets/app.js'));
+
+    expect(response.status).toBe(504);
+  });
+
+  it('fetches the root document for index.html and caches the canonical shell URL', async () => {
+    const manifest = buildManifest(NEW_BUILD);
+    const state = {
+      version: '0.10.0',
+      buildId: NEW_BUILD,
+      fullReady: false,
+      pendingApply: false,
+    };
+    await seedCaches(store, NEW_BUILD, { old: false, fresh: false });
+    const requested = [];
+    const { listeners } = await setupEnvironment({
+      manifest,
+      state,
+      cachesImpl: store,
+      assetFetch: async (url) => {
+        requested.push(url);
+        return new Response(SHELL_HTML, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': String(SHELL_HTML.byteLength),
+          },
+        });
+      },
+    });
+
+    await loadSW();
+    const response = await dispatchFetch(listeners, new Request('https://app.test/index.html'));
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('<html></html>');
+    expect(requested).toEqual(['https://app.test/']);
+    const shell = await store.open(`cipherex-shell-${NEW_BUILD}`);
+    expect(await shell.match('https://app.test/index.html')).toBeTruthy();
+  });
+
+  it('rejects a redirected root document response in the service worker', async () => {
+    const manifest = buildManifest(NEW_BUILD);
+    const state = {
+      version: '0.10.0',
+      buildId: NEW_BUILD,
+      fullReady: false,
+      pendingApply: false,
+    };
+    await seedCaches(store, NEW_BUILD, { old: false, fresh: false });
+    const { listeners } = await setupEnvironment({
+      manifest,
+      state,
+      cachesImpl: store,
+      assetFetch: async () => {
+        const response = new Response(SHELL_HTML, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': String(SHELL_HTML.byteLength),
+          },
+        });
+        Object.defineProperty(response, 'redirected', { value: true });
+        return response;
+      },
+    });
+
+    await loadSW();
+    const response = await dispatchFetch(listeners, new Request('https://app.test/index.html'));
 
     expect(response.status).toBe(504);
   });

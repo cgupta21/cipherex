@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assetFetchUrl,
   normalizeManifest,
   OfflineError,
   prepareEntries,
@@ -67,9 +68,10 @@ function makeFetch(manifest) {
     responses.set(asset.url, new Uint8Array(asset.size));
   }
   return async (url) => {
-    const key = String(url)
+    const path = String(url)
       .replace(/^https?:\/\/[^/]+/, '')
       .replace(/^\//, '');
+    const key = path === '' ? 'index.html' : path;
     const bytes = responses.get(key);
     if (!bytes) {
       return new Response('not found', { status: 404 });
@@ -153,6 +155,58 @@ describe('offline cache core preparation and verification', () => {
     expect(result.percent).toBeUndefined();
     expect(progress.at(-1).percent).toBe(100);
     expect(await cache.keys()).toHaveLength(m.assets.length);
+  });
+
+  it('fetches index.html from the scope root while caching the canonical shell URL', async () => {
+    const m = await manifest([entry('index.html', 4), entry('assets/main.js', 10)]);
+    const cache = createFakeCache();
+    const requested = [];
+    const baseFetch = makeFetch(m);
+    const result = await prepareEntries({
+      manifest: m,
+      entries: m.assets,
+      cacheName: 'cipherex-full-build-abcdef01',
+      baseUrl: 'http://localhost/sw.js',
+      fetchImpl: async (url, init) => {
+        requested.push(String(url));
+        return baseFetch(url, init);
+      },
+      cachesImpl: cache,
+    });
+
+    expect(result.completedFiles).toBe(2);
+    expect(requested).toContain('http://localhost/');
+    expect(requested).not.toContain('http://localhost/index.html');
+    expect(requested).toContain('http://localhost/assets/main.js');
+    expect(await cache.match('http://localhost/index.html')).toBeTruthy();
+    expect(assetFetchUrl('index.html', 'https://app.test/sub/sw.js')).toBe('https://app.test/sub/');
+    expect(assetFetchUrl('assets/main.js', 'https://app.test/sub/sw.js')).toBe(
+      'https://app.test/sub/assets/main.js'
+    );
+  });
+
+  it('rejects a redirected root document response for index.html', async () => {
+    const m = await manifest([entry('index.html', 4)], [entry('index.html', 4)]);
+    const cache = createFakeCache();
+    const bytes = arrayOf(4);
+    const redirected = new Response(bytes, {
+      status: 200,
+      headers: {
+        'content-type': m.assets[0].mime,
+        'content-length': String(bytes.byteLength),
+      },
+    });
+    Object.defineProperty(redirected, 'redirected', { value: true });
+    await expect(
+      prepareEntries({
+        manifest: m,
+        entries: m.assets,
+        cacheName: 'cipherex-full-build-abcdef01',
+        baseUrl: 'http://localhost/',
+        fetchImpl: async () => redirected,
+        cachesImpl: cache,
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_ASSET_RESPONSE' });
   });
 
   it('skips already verified assets on resume', async () => {
@@ -251,9 +305,10 @@ describe('offline cache core preparation and verification', () => {
     const m = await manifest([entry('index.html', 4), entry('assets/main.js', 10)]);
     const cache = createFakeCache();
     const fetchImpl = async (url) => {
-      const key = String(url)
+      const path = String(url)
         .replace(/^https?:\/\/[^/]+/, '')
         .replace(/^\//, '');
+      const key = path === '' ? 'index.html' : path;
       const asset = m.assets.find((a) => a.url === key);
       const bytes = arrayOf(asset.size);
       return new Response(bytes, {
