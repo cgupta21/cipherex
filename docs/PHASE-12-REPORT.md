@@ -47,7 +47,16 @@ Phase 12 finalized CIPHEREX **v1.0.0** for production release with all 12 browse
 
 ## Deployment & Production Verification
 
-Deployment, uncached live asset verification, production smoke tests, and GitHub release tag/notes will be recorded in `docs/FINAL-RELEASE-REPORT.md` after pushing `v1.0.0` to `main`.
+- **Release commit on `main`**: `63cc175d2e6467114fd44b4c649bd6b6961e7e38` (`release: finalize CIPHEREX v1.0.0`), verified in parity with `origin/main`.
+- **Cloudflare Pages deployment**: Live at https://cipherex.pages.dev/ (`HTTP 200`), serving version `1.0.0`, buildId `2fe8277979aa2bf2`, `216` assets / `8,034,784` bytes (`7` shell assets), `sw.js` (`200`), and `manifest.webmanifest` (`200`).
+- **Production security headers** (verified live on `/`):
+  - `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  - `X-Content-Type-Options`: `nosniff`
+  - `Referrer-Policy`: `no-referrer`
+  - `X-Frame-Options`: `DENY`
+  - `Permissions-Policy`: `accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()`
+- **Production Playwright smoke suite**: **36/36 passing in `58.1s`** (12 tests × Chromium, Firefox, WebKit; 0 failures/retries), including **216/216 deployed asset SHA-256/size/MIME integrity verification** in all three browsers.
+- **Combined verified coverage**: **310/310** (`142` Vitest + `132` local Playwright + `36` production smoke).
 
 ## Limitations & Audit Notice
 

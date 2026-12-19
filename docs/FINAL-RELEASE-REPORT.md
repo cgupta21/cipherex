@@ -22,18 +22,22 @@
 11. Permanent Redaction (`pdfjs-dist@6.5.438` + `pdf-lib@1.17.1`, destructive pixel-based)
 12. Batch Processing (sequential queue for encryption, decryption, metadata removal, hashing)
 
-## Verification Summary (Pre-Deployment Local)
+## Verification Summary
 
-| Check                           | Result                                                    |
-| ------------------------------- | --------------------------------------------------------- |
-| Prettier (`format:check`)       | Clean                                                     |
-| ESLint (`lint`)                 | Clean                                                     |
-| `git diff --check`              | Clean                                                     |
-| Vitest unit & integration       | `142/142` (`20` files, `6.91s`)                           |
-| Local Playwright E2E (combined) | `132/132` (`44` each: Chromium, Firefox, WebKit)          |
-| All-12-tools offline E2E        | `3/3` (`16.6s` Chromium, `18.8s` Firefox, `13.1s` WebKit) |
-| Vite production build           | Passed (`3.85s`)                                          |
-| Full `npm audit`                | `0` vulnerabilities                                       |
+| Check                           | Result                                                      |
+| ------------------------------- | ----------------------------------------------------------- |
+| Prettier (`format:check`)       | Clean                                                       |
+| ESLint (`lint`)                 | Clean                                                       |
+| `git diff --check`              | Clean                                                       |
+| Vitest unit & integration       | `142/142` (`20` files, `6.91s`)                             |
+| Local Playwright E2E (combined) | `132/132` (`44` each: Chromium, Firefox, WebKit)            |
+| All-12-tools offline E2E        | `3/3` (`16.6s` Chromium, `18.8s` Firefox, `13.1s` WebKit)   |
+| Production Playwright smoke     | `36/36` (`58.1s`; `216/216` asset SHA-256/size/MIME checks) |
+| Combined verified coverage      | `310/310`                                                   |
+| Vite production build           | Passed (`3.85s`)                                            |
+| Full `npm audit`                | `0` vulnerabilities                                         |
+| Live Cloudflare Pages deploy    | `HTTP 200`, `v1.0.0`, buildId `2fe8277979aa2bf2`            |
+| Release commit on `main`        | `63cc175d2e6467114fd44b4c649bd6b6961e7e38`                  |
 
 ## Bundle Sizes
 
