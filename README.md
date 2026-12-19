@@ -131,6 +131,8 @@ The owner approved the UI candidate after the following checks passed on the loc
 
 Live deployment acceptance results are recorded in the [v1.0.2 GitHub Release](https://github.com/cgupta21/cipherex/releases/tag/v1.0.2).
 
+Release acceptance also corrected service-worker response handling and readiness exposed during the live upgrade check. A focused multi-tab browser regression covers the standard readiness API and the offline panel state.
+
 ## Maintenance Patch Verification (`v1.0.1`)
 
 | Verification                                 | Result  |
@@ -169,9 +171,9 @@ See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for deployment v
 
 ## Performance & Footprint (`v1.0.2`)
 
-- **Main JS**: `164.72 kB` raw / `53.51 kB` gzip (`dist/assets/index-C5w0fP1q.js`)
+- **Main JS**: `164.83 kB` raw / `53.54 kB` gzip (`dist/assets/index-BTWoSSUt.js`)
 - **Main CSS**: `20.66 kB` raw / `5.03 kB` gzip (`dist/assets/index-Bs72i20L.css`)
-- **Full offline cache**: approximately `7.66 MiB` (`8,034,754` bytes), build ID `04a80e29a7b3a69b`
+- **Full offline cache**: approximately `7.66 MiB` (`8,034,865` bytes), build ID `8b0fca1e3037dbc9`
 - **Offline assets**: `216` (`7` shell assets)
 - **Backend**: None · **Database**: None · **Authentication**: None
 

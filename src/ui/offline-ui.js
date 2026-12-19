@@ -294,6 +294,11 @@ export function initOfflineUI({ announce } = {}) {
 
   function handleMessage(event) {
     const data = event.data ?? {};
+    const request = pending.get(data.requestId);
+    if (request && data.type !== 'OFFLINE_PROGRESS') {
+      pending.delete(data.requestId);
+      request.resolve(data);
+    }
     if (data.type === 'OFFLINE_PROGRESS') {
       state.preparing = true;
       setProgress(data);
@@ -391,7 +396,7 @@ export function initOfflineUI({ announce } = {}) {
       });
     });
     await checkStatus();
-    registration.whenReady.then(() => void checkStatus()).catch(() => {});
+    navigator.serviceWorker.ready.then(() => void checkStatus()).catch(() => {});
   }
 
   function startPreparation() {

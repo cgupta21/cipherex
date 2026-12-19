@@ -99,6 +99,54 @@ test.describe('CIPHEREX Phase 10 Offline Support', () => {
     await expect(page.locator('#offline-enable')).toHaveText('Enable Full Offline Mode');
   });
 
+  test('keeps offline controls available when an existing worker registers in another tab', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+
+    const secondTab = await context.newPage();
+    await secondTab.addInitScript(() => {
+      window.__unsupportedOfflineState = false;
+      window.__workerReadinessAccess = false;
+      const ready = Object.getOwnPropertyDescriptor(ServiceWorkerContainer.prototype, 'ready');
+      Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', {
+        ...ready,
+        get() {
+          window.__workerReadinessAccess = true;
+          return ready.get.call(this);
+        },
+      });
+      new MutationObserver((records) => {
+        if (
+          records.some(
+            (record) =>
+              record.target.id === 'offline-status' &&
+              (record.oldValue === 'unsupported' || record.target.dataset.state === 'unsupported')
+          )
+        ) {
+          window.__unsupportedOfflineState = true;
+        }
+      }).observe(document, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-state'],
+        attributeOldValue: true,
+      });
+    });
+    await secondTab.goto('/');
+    await expect.poll(() => secondTab.evaluate(() => window.__workerReadinessAccess)).toBe(true);
+    await expect(secondTab.locator('#offline-status')).toHaveText('Offline not prepared');
+    // The registration completion handler must not overwrite valid worker status.
+    await secondTab.waitForTimeout(500);
+    await expect(secondTab.locator('#offline-status')).toHaveText('Offline not prepared');
+    expect(await secondTab.evaluate(() => window.__unsupportedOfflineState)).toBe(false);
+    await secondTab.locator('#offline-toggle').click();
+    await expect(secondTab.locator('#offline-enable')).toBeVisible();
+    await secondTab.close();
+  });
+
   test('preparing full offline mode reports progress and reaches ready state', async ({ page }) => {
     await page.goto('/');
     await page.waitForTimeout(1500);
