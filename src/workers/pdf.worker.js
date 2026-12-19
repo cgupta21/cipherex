@@ -37,9 +37,9 @@ self.addEventListener('message', async (event) => {
   try {
     postStage('reading');
     if (file.size > MAX_PDF_BYTES) {
-      throw Object.assign(new Error('PDF exceeds the 25 MiB Phase 03 limit.'), {
+      throw Object.assign(new Error('PDF exceeds the 25 MiB limit.'), {
         code: 'PDF_TOO_LARGE',
-        userMessage: 'PDF exceeds the 25 MiB Phase 03 limit.',
+        userMessage: 'PDF exceeds the 25 MiB limit.',
       });
     }
 

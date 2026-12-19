@@ -1,6 +1,6 @@
 # CIPHEREX Development Roadmap
 
-Version: `0.11.0`
+Version: `1.0.0`
 
 ## Phase 01 — UI Foundation & Security Boundaries (Owner-Verified: 53/53 Passing)
 
@@ -106,3 +106,10 @@ Version: `0.11.0`
 - No encrypted-file format change, cryptographic/KDF change, dependency version change, CSP broadening, validation removal, or test disablement.
 - Verified: `142/142` Vitest (`20` files), `129/129` local Playwright (Chromium/Firefox/WebKit), `36/36` production smoke, `307/307` combined coverage, full `npm audit` `0` vulnerabilities, ESLint/Prettier/build/`git diff --check` clean, and live deployment/offline verification recorded in [PHASE-11-REPORT.md](PHASE-11-REPORT.md).
 - Future Phase 12 work is not started; no release tags created.
+
+## Phase 12 — Final Production Release (`v1.0.0`)
+
+- Finalized CIPHEREX **v1.0.0** with all 12 tools active (`0` unavailable).
+- Added end-to-end offline execution Playwright test covering all 12 tools (including lazy-loaded QPDF WASM, PDF.js/PDF-LIB redaction, archive, and ECDSA signing workers) plus cache clearing and recovery.
+- Fixed UI/hygiene defects: removed duplicate module script tag in `index.html`, fixed UTF-8 mojibake (`☀`, `×`), removed obsolete development-phase labels from user-facing UI/errors, and fixed stray characters in `tests/unit/archive.test.js`.
+- Finalized `README.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/PHASE-12-REPORT.md`, and `docs/FINAL-RELEASE-REPORT.md`.

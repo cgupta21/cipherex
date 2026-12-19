@@ -53,9 +53,9 @@ self.addEventListener('message', async (event) => {
     postStage('reading');
 
     if (type === 'encrypt' && file.size > MAX_PLAINTEXT_BYTES) {
-      throw Object.assign(new Error('File exceeds the 50 MiB Phase 02 limit.'), {
+      throw Object.assign(new Error('File exceeds the 50 MiB limit.'), {
         code: 'FILE_TOO_LARGE',
-        userMessage: 'File exceeds the 50 MiB Phase 02 limit.',
+        userMessage: 'File exceeds the 50 MiB limit.',
       });
     }
     if (type === 'decrypt' && file.size > MAX_CONTAINER_BYTES) {

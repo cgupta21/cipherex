@@ -1,64 +1,62 @@
-﻿# CIPHEREX (`v0.11.0` — Live at https://cipherex.pages.dev/)
+# CIPHEREX (`v1.0.0` — Live at https://cipherex.pages.dev/)
 
-Privacy-first browser-based file security and protection application.
+Privacy-first, client-side browser-based file security and protection application. All processing runs locally in your browser with zero file uploads, no backend, no accounts, and no telemetry.
 
 - **Production URL**: https://cipherex.pages.dev/
 - **Repository**: https://github.com/cgupta21/cipherex
 - **Design System**: 07 — Architectural Blueprint
 - **Logo**: 08 — Triangular Cipher
 - **Signature Animation**: 06 — Keystone Lock
-- **License**: MIT (free and open-source)
+- **License**: [MIT](LICENSE) (free and open-source)
+- **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Security Policy**: [SECURITY.md](SECURITY.md)
 
-## Implemented Functionality (12 of 12 Tools Active)
+## Security Toolkit (12 of 12 Tools Active)
 
-- **File Encryption & File Decryption** (Phase 02 / 02A, owner-verified `93/93`):
-  - Native Web Crypto API (`AES-256-GCM`, `128`-bit tag, `PBKDF2-HMAC-SHA-256` with `600,000` iterations, `16`-byte random salt, `12`-byte random IV, non-extractable `CryptoKey`).
-  - Deterministic `.cipherex` v1 binary container (`50 MiB` plaintext limit).
-- **PDF Protection & PDF Unlocking** (Phase 03 / 03A, owner-verified `116/116`, hardened in `v0.4.0`):
-  - Self-hosted, lazy-loaded `@wasm-zoo/qpdf@0.1.2` (upstream QPDF `12.4.3`) running in a dedicated Web Worker (`src/workers/pdf.worker.js`).
-  - `AES-256` Revision `6` PDF encryption, metadata encryption, optional owner password & permission flags, safe handling of passwords starting with `-` (`--user-password=...` / `--owner-password=...`), signed-PDF rejection, `25 MiB` PDF limit, and mandatory output verification.
-- **Metadata Removal** (Phase 04, owner-verified `134/134`):
-  - Dedicated Web Worker (`src/workers/metadata.worker.js`) for local inspection and lossless removal across **JPEG/JPG** (including progressive/multi-scan JPEGs), **PNG**, **WebP**, and **PDF** (`25 MiB` limit).
-  - Preserves a minimal 26-byte orientation-only EXIF tag (`0x0112`) for `Orientation=2..8` without re-encoding pixels (stripping camera, GPS, dates, XMP, and IPTC), removes PDF `/Info` (including `ModDate`) and Catalog `/Metadata` XMP, and discloses remaining limitations (not permanent redaction; does not strip page text/graphics, watermarks, attachment metadata, or embedded-image metadata).
-- **Hash Generator & Integrity Verification** (Phase 05, owner-verified `149/149` local coverage):
-  - Dedicated Web Worker (`src/workers/hash.worker.js`) using native Web Crypto `crypto.subtle.digest()` (`SHA-256`, `SHA-384`, `SHA-512`; `50 MiB` file limit, `5 MiB` exact UTF-8 text limit, zero new dependencies).
-  - Supports File and UTF-8 Text hashing, multiple algorithm selection over a single input buffer, expected checksum verification (`MATCH`/`MISMATCH`), sequential two-file comparison, copy-to-clipboard, and downloadable `.txt` checksum/integrity reports.
-  - Native `SubtleCrypto.digest()` requires the complete input buffer in memory (no streaming hashing); matching hashes provide extremely strong evidence of matching content, not absolute proof of identical bytes, authenticity, or malware safety.
-- **Password Generator** (Phase 06, owner-verified `160/160` combined local):
-  - Native Web Crypto `crypto.getRandomValues()` with unbiased 32-bit rejection sampling and mandatory character-category inclusion (`8–128` chars, default `24`, bulk `1–20`, optional ambiguous-character exclusion, zero new dependencies).
-  - Exact `BigInt` Inclusion-Exclusion entropy calculation, show/hide toggle, explicit Copy / Copy All, Regenerate, Clear, and Reset with transient-only memory and clipboard retention disclosures.
-- **Secure Archives & Batch Processing** (Phase 07, owner-verified `178/178` combined local coverage):
-  - **Secure Archives**: Bundles up to `20` flat files (`40 MiB` combined raw data) into a validated ZIP (`fflate@0.8.4`) encrypted inside a standard `.cipherex` v1 `AES-256-GCM` container (`src/workers/archive.worker.js`), with Central Directory & Local File Header validation, streaming decompression bomb protection, CRC-32 checks, null-prototype entry maps, and Unicode NFC duplicate collision checks.
-  - **Batch Processing**: Sequential multi-file processing (`20` files, `100 MiB` combined input, `80 MiB` retained output limit) for `File Encryption`, `File Decryption`, `Metadata Removal`, and `Hash Generation`, with per-item status, `#cancel-op` cancellation, `Retry failed`, deterministic filename deduplication, and batch ZIP / `.txt` checksum downloads.
-- **Permanent Redaction** (Phase 08, owner-verified `223/223` combined coverage, hardened in `v0.11.0`):
-  - Destructive pixel-based redaction for **PDF**, **JPEG/JPG**, **PNG**, and **static WebP** (`25 MiB` max input, `20` PDF pages, `150 DPI`, `8192 px` axis, `12 MP`/page, `60 MP` aggregate, `50 MiB` max export, `200` regions).
-  - Interactive canvas editor with page navigation, undo/redo, explicit confirmation checkbox, cancellation, and full worker/PDF.js resource teardown.
-  - Lazy-loads `pdfjs-dist@6.5.438` (`isEvalSupported: false`, self-hosted worker and self-hosted `standard_fonts`/`cmaps`/`wasm`/`iccs` runtime assets) and `pdf-lib@1.17.1` to reconstruct image-only PDFs or fresh lossless PNGs with zero original text, metadata, forms, annotations, or hidden layers. Reconstructed PDFs also clear pdf-lib's default `/Info` (`Producer`/timestamps) before saving.
-- **Digital Signatures** (Phase 09, `v0.9.0`):
-  - Native Web Crypto ECDSA P-256 / SHA-256 (`generateKey`, `sign`, `verify`; no custom crypto, no new dependencies, no PDF.js/PDF-lib/QPDF loading) in a dedicated signing worker (`src/workers/sign.worker.js`).
-  - Three modes: **Generate Key Pair**, **Sign File**, **Verify Signature**. Keys can be exported as a canonical SPKI PEM public key plus SHA-256 DER fingerprint and a password-encrypted PKCS#8 private key protected inside a CIPHEREX v1 `.cipherex` container; plaintext private keys are never exported.
-  - Detached `64`-byte IEEE P1363 ECDSA signatures (`.sig`) over the exact original file bytes (`0 B`–`50 MiB`, including empty and arbitrary binary files), interoperable both ways with Node.js `ieee-p1363` encoding.
-  - Verification requires the original file, detached signature, and independently trusted public key, distinguishes `VALID` / `INVALID` from malformed-input/operational errors, and downloads a plain-text report with explicit trust, identity, timestamp, and encryption limitations.
-  - All 12 CIPHEREX security tools are active (`0` unavailable).
+| Tool                       | Algorithms / Engine                                                                                                               | Supported Formats & Limits                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **File Encryption**        | Web Crypto `AES-256-GCM` + `PBKDF2-HMAC-SHA-256` (`600,000` iterations, `16`-byte salt, `12`-byte IV, `128`-bit tag)              | Any file up to `50 MiB` → `.cipherex` v1 container                                       |
+| **File Decryption**        | Authenticated `.cipherex` v1 decryption with AAD header verification                                                              | `.cipherex` v1 container                                                                 |
+| **PDF Protection**         | Self-hosted `@wasm-zoo/qpdf@0.1.2` (upstream QPDF `12.4.3`), `AES-256` Rev `6`                                                    | Unencrypted, unsigned PDF up to `25 MiB`                                                 |
+| **PDF Unlocking**          | QPDF `12.4.3` password authentication and decryption                                                                              | Encrypted, unsigned PDF up to `25 MiB`                                                   |
+| **Metadata Removal**       | Lossless format-aware stripping (`metadata.worker.js`); preserves minimal orientation-only EXIF (`0x0112`) for `Orientation=2..8` | JPEG/JPG, PNG, WebP, PDF up to `25 MiB`                                                  |
+| **Hash Generator**         | Web Crypto `crypto.subtle.digest()` (`SHA-256`, `SHA-384`, `SHA-512`)                                                             | File up to `50 MiB`; UTF-8 text up to `5 MiB`                                            |
+| **Integrity Verification** | Expected checksum comparison (`MATCH`/`MISMATCH`) and sequential two-file comparison                                              | File up to `50 MiB`                                                                      |
+| **Password Generator**     | Web Crypto `crypto.getRandomValues()` with unbiased 32-bit rejection sampling and exact `BigInt` Inclusion-Exclusion entropy      | Length `8–128` (default `24`), bulk `1–20`                                               |
+| **Secure Archives**        | Flat validated ZIP (`fflate@0.8.4`) wrapped in `.cipherex` v1 `AES-256-GCM`                                                       | Up to `20` files, `40 MiB` raw data                                                      |
+| **Digital Signatures**     | Web Crypto `ECDSA P-256 / SHA-256` (`.sig` IEEE P1363 detached signatures; encrypted PKCS#8 in `.cipherex` v1)                    | File `0 B–50 MiB`                                                                        |
+| **Permanent Redaction**    | Destructive pixel-based redaction via lazy-loaded `pdfjs-dist@6.5.438` and `pdf-lib@1.17.1`                                       | PDF (`20` pages, `150 DPI`), JPEG/JPG, PNG, static WebP up to `25 MiB` (`50 MiB` export) |
+| **Batch Processing**       | Sequential multi-file queue for Encryption, Decryption, Metadata Removal, and Hashing                                             | Up to `20` files, `100 MiB` input, `80 MiB` retained output                              |
 
-## Offline Support & PWA (Phase 10, hardened in Phase 11)
+## Privacy-First Architecture
 
-- Production service worker with a build-generated, revisioned manifest of approved static assets (HTML/CSS/JS, fonts, branding, crypto/hash/metadata/archive/signature/PDF workers, QPDF WASM, PDF.js CMaps/fonts/ICC/WASM, PDF-LIB).
-- Full offline mode: explicit enable, byte/file progress, cancel + retry, cache-integrity verification before readiness.
-- Cache security: only allowlisted same-origin application assets are cached; user files, passwords, keys, signatures, redacted documents, and processing outputs are never cached.
-- Phase 11 hardening: fail-closed runtime SHA-256 verification; allowlisted production security headers preserved on cached/offline responses; empty-MIME tolerance narrowed to binary allowlist types; per-client active-operation tracking across tabs; update apply routed to the waiting worker with acknowledgement; previous-build caches retained across activation for open tabs while older caches are pruned; canonical `index.html` fetched from the scope root to avoid host `/index.html` → `/` redirects while still rejecting redirected asset responses.
-- Safe versioned updates (no forced reload during active operations), PWA web app manifest, standard + maskable icons, install prompt via `beforeinstallprompt`.
-- See `docs/OFFLINE-ARCHITECTURE.md` and `docs/PERFORMANCE-BASELINE.md`.
+- **100% client-side processing**: Files, passwords, private keys, signatures, and outputs never leave your device.
+- **Dedicated Web Workers**: Crypto, PDF/WASM, metadata, hashing, archive, and signature operations run off the main thread with operation IDs, stale-response rejection, and immediate `worker.terminate()` cancellation.
+- **Strict Content Security Policy**: Enforced via both `<meta>` tag and `public/_headers` (`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
+- **No sensitive persistence**: Only the non-sensitive `cipherex-theme` preference is stored in `localStorage`. Passwords, keys, file contents, and results are never written to `localStorage`, `sessionStorage`, IndexedDB, or cookies.
+- **Lazy-loaded heavy engines**: QPDF WASM, PDF.js, and PDF-LIB are loaded only when needed.
 
-## Security Audit (Phase 11, `v0.11.0`)
+## Offline Support & PWA
 
-- Comprehensive AI-assisted internal security audit across container crypto, ECDSA signatures, permanent redaction, PDF/WASM, ZIP/archive/batch, password/hash, service worker/offline security, frontend XSS/DOM, privacy/storage, dependencies/supply chain, and production headers/assets.
-- **10 confirmed defects fixed** (4 Medium, 6 Low) with regression tests; 2 informational documentation/hygiene items fixed; 0 Critical/High findings confirmed. One Low availability defect (`CX-SEC-11-12`: host `/index.html` redirect breaking service-worker installation) was found during production deployment verification and fixed. False positives and accepted design decisions are documented.
-- Not an independent third-party certification or penetration test; CIPHEREX is not claimed to be vulnerability-free.
-- See [docs/SECURITY-AUDIT-REPORT.md](docs/SECURITY-AUDIT-REPORT.md), [docs/SECURITY-FINDINGS.md](docs/SECURITY-FINDINGS.md), [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md), and [SECURITY.md](SECURITY.md).
+CIPHEREX is an installable Progressive Web App with an explicit opt-in **Full Offline Mode**:
 
-## Quick Start & Verification Commands
+1. Open the **Offline** panel in the header.
+2. Select **Enable Full Offline Mode** to cache and SHA-256 verify all approved same-origin application assets (~`7.66 MiB`).
+3. Once ready, all 12 tools operate offline with zero network access.
+4. Cached responses preserve allowlisted security headers (`Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`).
+5. Versioned updates use `buildId`-keyed caches, retain the previous build for open tabs, and block forced reloads while another tab has an active operation.
+6. User files, passwords, keys, signatures, and processing outputs are never cached.
+
+## Technology Stack
+
+- **Frontend**: Vanilla ES2022 JavaScript, HTML5, CSS3 (Architectural Blueprint dark/light themes)
+- **Build**: Vite `6` (`dist/` output, Node.js `26.15.0` pinned in `.nvmrc`)
+- **Cryptography**: Native Web Crypto API (`AES-256-GCM`, `PBKDF2-HMAC-SHA-256`, `SHA-256/384/512`, `ECDSA P-256`)
+- **Runtime Dependencies** (exact-pinned): `@wasm-zoo/qpdf@0.1.2` (QPDF `12.4.3`), `fflate@0.8.4`, `pdf-lib@1.17.1`, `pdfjs-dist@6.5.438`
+- **Testing**: Vitest, Playwright (Chromium, Firefox, WebKit), ESLint, Prettier
+- **Hosting**: Cloudflare Pages (`https://cipherex.pages.dev/`)
+
+## Local Development & Verification
 
 ```powershell
 npm install
@@ -67,38 +65,40 @@ npm run format:check
 npm run lint
 npm test
 npm run build
+npm audit
 npx playwright test --project=chromium --project=firefox --project=webkit
 ```
 
-## Cloudflare Pages Deployment
+Production smoke suite:
 
-- **Build command**: `npm run build`
-- **Build output directory**: `dist`
-- **Node.js version**: `26.15.0` (pinned via `.nvmrc`)
-- **HTTP Security Headers**: Configured in `public/_headers` (copied to `dist/_headers` during build), enforcing CSP (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'` for same-origin offline assets only, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and restrictive `Permissions-Policy`.
+```powershell
+npx playwright test --config=playwright.prod.config.js
+```
 
-## Current Verification Status
+## Security Limitations
 
-- **Phase 11 Verification (`v0.11.0`)**:
-  - `142/142` unit & integration tests (Vitest, `20` files; baseline `127/127` + 15 new regression tests).
-  - `129/129` local Playwright scenarios (`43/43` Chromium, `43/43` Firefox, `43/43` WebKit), 0 failures/retries.
-  - `36/36` production Playwright smoke tests on `https://cipherex.pages.dev/` (deployment verification details in [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md)).
-  - Combined local + production coverage: `307/307` (142 unit + 129 local browser + 36 production smoke).
-  - `format:check`, `lint`, `build`, `git diff --check`: clean/passing. Full `npm audit`: `0` vulnerabilities.
-  - Production live version, buildId, uncached asset SHA-256/size/MIME integrity, security headers, and real offline production functionality recorded in [docs/PHASE-11-REPORT.md](docs/PHASE-11-REPORT.md).
-  - Performance: main JS `165,346 B raw / 53.48 kB gzip`; CSS `20,371 B raw / 4.99 kB gzip`; offline manifest `216` assets / `8,035,051 B`.
-- **Phase 10 Verification (`v0.10.0`)**:
-  - `127/127` unit & integration tests (`19` files), `129/129` local Playwright tests, `36/36` production smoke tests on buildId `82ade97ff11d0d1e`; see [docs/PHASE-10-REPORT.md](docs/PHASE-10-REPORT.md).
-- **Phase 09 Verification (`v0.9.0`)**: **`256/256`** combined verified coverage (`109/109` Vitest + `117/117` local Playwright + `30/30` production smoke); deployment verified with `209/209` live asset SHA-256 matches. See [docs/PHASE-09-REPORT.md](docs/PHASE-09-REPORT.md).
-- **Phase 08 Owner Verification (`v0.8.0`)**: **`223/223`** combined verified coverage (`91/91` Vitest + `105/105` local Playwright + `27/27` production smoke); `208/208` live asset matches. See [docs/PHASE-08-REPORT.md](docs/PHASE-08-REPORT.md).
-- **Phase 07 Owner Verification (`v0.7.0`)**: **`202/202`** combined verified coverage across runs (`82/82` Vitest + `96/96` local browser + `24/24` production). See [docs/PHASE-07-REPORT.md](docs/PHASE-07-REPORT.md).
-- **Phase 06 Owner Verification (`v0.6.0`)**: **`182/182`** combined verified coverage (`71/71` Vitest + `90/90` local browser + `21/21` production after test correction). See [docs/PHASE-06-REPORT.md](docs/PHASE-06-REPORT.md).
-- **Phase 05 Owner Verification (`v0.5.0`)**: `167/167` combined verified coverage (`62/62` Vitest + `87/87` local browser + `18/18` production). See [docs/PHASE-05-REPORT.md](docs/PHASE-05-REPORT.md).
-- **Phase 04 Verification (`v0.4.0`)**: `149/149` combined verified executions (`56/56` Vitest + `78/78` local Playwright + `15/15` production). See [docs/PHASE-04-REPORT.md](docs/PHASE-04-REPORT.md).
+- **Not independently certified**: Phase 11 was an **AI-assisted internal security audit** (10 confirmed defects fixed, 0 Critical/High findings). It is not a third-party certification or penetration test, and CIPHEREX is not claimed to be vulnerability-free.
+- **No password recovery**: Forgotten passwords for `.cipherex` files, encrypted archives, encrypted private keys, or protected PDFs cannot be recovered.
+- **Offline password guessing**: Weak or reused passwords remain vulnerable to offline brute-force attacks.
+- **JavaScript memory limits**: Clearing buffers and passwords in JS/WASM is best-effort; physical RAM zeroization cannot be guaranteed.
+- **Metadata removal vs. redaction**: Metadata removal does not erase page text, watermarks, or embedded-image metadata. Use **Permanent Redaction** to destructively replace visual pixels.
+- **Hash & signature trust**: Matching hashes do not establish authenticity or malware safety. Digital signatures prove possession of a private key only relative to an independently trusted public key; they provide no identity verification, certificate chain, or legal timestamp.
+- **Browser storage eviction**: Browsers may evict offline caches under storage pressure or user clearing.
+
+## Responsible Disclosure
+
+Please report security issues privately using GitHub's private vulnerability reporting process described in [SECURITY.md](SECURITY.md).
+
+## License & Third-Party Notices
+
+Licensed under the [MIT License](LICENSE). See [docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md) for all bundled dependency licenses and provenance.
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md)
 - [Security Policy](SECURITY.md)
+- [Phase 12 Release Report](docs/PHASE-12-REPORT.md)
+- [Final Release Report](docs/FINAL-RELEASE-REPORT.md)
 - [Security Audit Report (Phase 11)](docs/SECURITY-AUDIT-REPORT.md)
 - [Security Findings (Phase 11)](docs/SECURITY-FINDINGS.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -117,17 +117,4 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 - [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md)
-- [Phase 01 Report](docs/PHASE-01-REPORT.md)
-- [Phase 02 Report](docs/PHASE-02-REPORT.md)
-- [Phase 02A Report](docs/PHASE-02A-REPORT.md)
-- [Phase 03 Report](docs/PHASE-03-REPORT.md)
-- [Phase 03A Report](docs/PHASE-03A-REPORT.md)
-- [Phase 03B Deployment Verification](docs/PHASE-03B-REPORT.md)
-- [Phase 04 Report](docs/PHASE-04-REPORT.md)
-- [Phase 05 Report](docs/PHASE-05-REPORT.md)
-- [Phase 06 Report](docs/PHASE-06-REPORT.md)
-- [Phase 07 Report](docs/PHASE-07-REPORT.md)
-- [Phase 08 Report](docs/PHASE-08-REPORT.md)
-- [Phase 09 Report](docs/PHASE-09-REPORT.md)
-- [Phase 10 Report](docs/PHASE-10-REPORT.md)
-- [Phase 11 Report](docs/PHASE-11-REPORT.md)
+- Phase Reports: [01](docs/PHASE-01-REPORT.md) · [02](docs/PHASE-02-REPORT.md) · [02A](docs/PHASE-02A-REPORT.md) · [03](docs/PHASE-03-REPORT.md) · [03A](docs/PHASE-03A-REPORT.md) · [03B](docs/PHASE-03B-REPORT.md) · [04](docs/PHASE-04-REPORT.md) · [05](docs/PHASE-05-REPORT.md) · [06](docs/PHASE-06-REPORT.md) · [07](docs/PHASE-07-REPORT.md) · [08](docs/PHASE-08-REPORT.md) · [09](docs/PHASE-09-REPORT.md) · [10](docs/PHASE-10-REPORT.md) · [11](docs/PHASE-11-REPORT.md) · [12](docs/PHASE-12-REPORT.md)

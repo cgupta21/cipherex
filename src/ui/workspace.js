@@ -949,7 +949,7 @@ export function initWorkspaceView({ state, elements, announce }) {
               announce(
                 info.format === 'pdf'
                   ? `Loaded ${info.pageCount}-page PDF for permanent redaction.`
-                  : `Loaded ${info.width}Ã—${info.height} image for permanent redaction.`
+                  : `Loaded ${info.width}×${info.height} image for permanent redaction.`
               );
             } catch (err) {
               const msg = err?.userMessage || 'Failed to load file for redaction.';

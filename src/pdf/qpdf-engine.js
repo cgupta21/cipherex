@@ -94,7 +94,7 @@ export function assertValidPdfHeader(bytes) {
     throw createAppError('EMPTY_PDF', 'Empty (0 B) PDF files cannot be processed.');
   }
   if (bytes.byteLength > MAX_PDF_BYTES) {
-    throw createAppError('PDF_TOO_LARGE', 'PDF exceeds the 25 MiB Phase 03 limit.');
+    throw createAppError('PDF_TOO_LARGE', 'PDF exceeds the 25 MiB limit.');
   }
   const head = textDecoder.decode(bytes.subarray(0, Math.min(1024, bytes.byteLength)));
   if (!head.includes('%PDF-')) {
@@ -346,7 +346,7 @@ export async function protectPdf(pdfBytes, options, onStage) {
   if (info.signed) {
     throw createAppError(
       'SIGNED_PDF_REJECTED',
-      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected in Phase 03.'
+      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected.'
     );
   }
   if (info.pageCount <= 0) {
@@ -468,7 +468,7 @@ export async function unlockPdf(pdfBytes, options, onStage) {
   if (preInfo?.signed) {
     throw createAppError(
       'SIGNED_PDF_REJECTED',
-      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected in Phase 03.'
+      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected.'
     );
   }
 
@@ -491,7 +491,7 @@ export async function unlockPdf(pdfBytes, options, onStage) {
   if (info.signed) {
     throw createAppError(
       'SIGNED_PDF_REJECTED',
-      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected in Phase 03.'
+      'This PDF contains a digital signature. Rewriting a signed PDF invalidates existing signatures, so signed PDFs are rejected.'
     );
   }
 

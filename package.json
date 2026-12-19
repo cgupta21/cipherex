@@ -1,6 +1,6 @@
 {
   "name": "cipherex",
-  "version": "0.11.0",
+  "version": "1.0.0",
   "description": "Privacy-first browser-based file security and protection application.",
   "license": "MIT",
   "type": "module",

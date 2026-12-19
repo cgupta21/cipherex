@@ -7,9 +7,9 @@ describes how security issues are handled and what is in scope for reports.
 
 | Version | Status                  |
 | ------- | ----------------------- |
-| 0.11.x  | Security fixes accepted |
-| 0.10.x  | Superseded              |
-| < 0.10  | End of life             |
+| 1.0.x   | Security fixes accepted |
+| 0.11.x  | Superseded              |
+| < 0.11  | End of life             |
 
 Only the latest published `main` branch and the production deployment at
 https://cipherex.pages.dev/ are supported.

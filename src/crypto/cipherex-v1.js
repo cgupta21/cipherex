@@ -252,7 +252,7 @@ export function encodeInnerPayload(plaintextBytes, metadata) {
     throw createCryptoError('INVALID_INPUT', 'Plaintext must be a byte array.');
   }
   if (plaintextBytes.byteLength > MAX_PLAINTEXT_BYTES) {
-    throw createCryptoError('FILE_TOO_LARGE', 'File exceeds the 50 MiB Phase 02 limit.');
+    throw createCryptoError('FILE_TOO_LARGE', 'File exceeds the 50 MiB limit.');
   }
 
   const metaJson = JSON.stringify({
