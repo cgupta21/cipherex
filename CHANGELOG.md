@@ -12,6 +12,7 @@ All notable changes to CIPHEREX are documented in this file.
 - Revalidate current-build cached asset size, MIME and SHA-256 before use (FV-04).
 - Enforce the 50 MiB plaintext limit after authenticated decryption (FV-05).
 - Support valid PDF passwords at the exact 127-byte UTF-8 boundary, reject embedded null characters and avoid wrong-password verification collisions (FV-06).
+- Verified 148/148 unit and integration tests, 132/132 local browser tests, 36/36 production smoke tests and 3/3 additional production offline tests (319/319 total). Production build `51e5fd6876cddb9d`, all 216 assets verified, zero reported npm audit vulnerabilities.
 - See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for release verification and the [independent verification report](docs/INDEPENDENT-VERIFICATION-REPORT.md) for the findings.
 
 ## [1.0.0] - 2026-12-19

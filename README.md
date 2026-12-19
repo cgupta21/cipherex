@@ -4,7 +4,7 @@
 ![Status](https://img.shields.io/badge/status-stable%20%E2%80%94%20maintenance%20mode-2B2D21?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
-![Tests](https://img.shields.io/badge/local%20tests-280%2F280%20passing-brightgreen?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-319%2F319%20passing-brightgreen?style=flat-square)
 ![Release](https://img.shields.io/badge/release-v1.0.1-FFC93C?style=flat-square)
 
 Privacy-first browser-based file security and protection toolkit. All processing runs locally in your browser with zero file uploads, no backend, no database, no accounts, and no telemetry.
@@ -113,14 +113,21 @@ npx playwright test --config=playwright.prod.config.js
 
 ## Maintenance Patch Verification (`v1.0.1`)
 
-| Verification                       | Result  |
-| ---------------------------------- | ------- |
-| Unit and integration               | 148/148 |
-| Chromium local                     | 44/44   |
-| Firefox local                      | 44/44   |
-| WebKit local                       | 44/44   |
-| Total local                        | 280/280 |
-| npm audit vulnerabilities reported | 0       |
+| Verification                                 | Result  |
+| -------------------------------------------- | ------- |
+| Unit and integration                         | 148/148 |
+| Chromium local                               | 44/44   |
+| Firefox local                                | 44/44   |
+| WebKit local                                 | 44/44   |
+| Total local                                  | 280/280 |
+| Production Chromium                          | 12/12   |
+| Production Firefox                           | 12/12   |
+| Production WebKit                            | 12/12   |
+| Combined baseline                            | 316/316 |
+| Additional all-tool production offline tests | 3/3     |
+| Total current verification                   | 319/319 |
+| Deployed asset integrity                     | 216/216 |
+| npm audit vulnerabilities reported           | 0       |
 
 See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for deployment verification and lifecycle checks.
 
@@ -140,11 +147,11 @@ See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for deployment v
 | Deployed asset integrity                                        | 216/216 |
 | npm audit vulnerabilities reported                              | 0       |
 
-## Performance & Footprint (`v1.0.0` baseline)
+## Performance & Footprint (`v1.0.1`)
 
-- **Main JS**: `165.33 kB` raw / `53.46 kB` gzip (`dist/assets/index-BmZLZvpK.js`)
+- **Main JS**: `165.28 kB` raw / `53.43 kB` gzip (`dist/assets/index-CgE0Oxzt.js`)
 - **Main CSS**: `20.37 kB` raw / `4.99 kB` gzip (`dist/assets/index-C2PGWTqQ.css`)
-- **Full offline cache**: approximately `7.66 MiB` (`8,034,784` bytes)
+- **Full offline cache**: approximately `7.66 MiB` (`8,035,264` bytes), build ID `51e5fd6876cddb9d`
 - **Offline assets**: `216` (`7` shell assets)
 - **Backend**: None · **Database**: None · **Authentication**: None
 

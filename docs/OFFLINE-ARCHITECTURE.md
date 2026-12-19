@@ -131,6 +131,6 @@ Unit tests (`tests/unit/offline-cache.test.js`) cover manifest validation, order
 - First-time visitors cannot use the app offline until assets are prepared while online.
 - Browser-managed storage may be evicted under storage pressure; full offline readiness must be re-verified after eviction.
 - Service workers require a secure context (HTTPS or localhost).
-- Large full-offline download (~8.0 MB v0.11.0) may exceed quota on low-storage devices; quota exhaustion is handled gracefully.
+- Large full-offline download (~8.0 MB v1.0.1) may exceed quota on low-storage devices; quota exhaustion is handled gracefully.
 - A crashed tab can leave an active marker in Cache Storage until the next operation-state check. The worker reconciles stored markers against live browser clients, removes markers for closed clients and preserves those for active windows.
 - Responses cached by an older build may lack the newly preserved security headers until the current build repopulates its caches.
