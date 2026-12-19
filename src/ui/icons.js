@@ -14,6 +14,7 @@ const ICON_SHAPES = Object.freeze({
     ['path', { d: 'M8 10V6a4 4 0 0 1 8 0M12 14v3' }],
   ],
   doc: [['path', { d: 'M5 3h10l4 4v14H5zM14 3v6h5M9 14h6M9 17h6' }]],
+  upload: [['path', { d: 'M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4' }]],
   scan: [['path', { d: 'M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5M3 12h18' }]],
   hash: [['path', { d: 'M3 8h18M3 16h18M10 3 7 21M17 3l-3 18' }]],
   shield: [['path', { d: 'M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6' }]],

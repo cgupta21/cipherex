@@ -134,8 +134,11 @@ test.describe('Phase 02A Cryptographic Hardening E2E', () => {
         await page.locator('#process').click();
 
         // Verify main-thread UI remains responsive during Web Worker processing
-        await page.locator('#theme').click();
-        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+        await page.locator('#more-tools summary').click();
+        await expect(page.locator('#more-tools')).toHaveAttribute('open', '');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#more-tools')).not.toHaveAttribute('open', '');
+        await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
 
         const encLink = page.locator('#work-result a[download="encrypted-file.cipherex"]');
         await expect(encLink).toBeVisible({ timeout: 60000 });

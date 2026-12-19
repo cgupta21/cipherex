@@ -14,6 +14,7 @@
   --focus: #ffc93c;
   --danger: #ff8a80;
   --danger-bg: #2c1614;
+  background: var(--bg);
   color-scheme: dark;
   font-family:
     Inter,
@@ -23,24 +24,6 @@
     'Segoe UI',
     sans-serif;
   font-size: 16px;
-}
-
-html[data-theme='light'] {
-  --bg: #f7f7f3;
-  --surface: #ffffff;
-  --raised: #eceee5;
-  --ink: #25281e;
-  --muted: #53594c;
-  --line: #c8cdbf;
-  --grid: #e0e3d8;
-  --accent: #765600;
-  --silver: #2b2d21;
-  --disabled: #595e50;
-  --disabled-bg: #e5e7df;
-  --focus: #765600;
-  --danger: #9e1c14;
-  --danger-bg: #fdeceb;
-  color-scheme: light;
 }
 
 *,
@@ -262,18 +245,6 @@ summary:hover {
   cursor: default;
 }
 
-#theme {
-  min-height: 44px;
-  min-width: 44px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 4px;
-  font-size: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .hero {
   display: grid;
   grid-template-columns: 1.12fr 1fr;
@@ -394,7 +365,7 @@ summary:hover {
   content: '';
   position: absolute;
   inset: 29px;
-  border: 1px dashed var(--line);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
   pointer-events: none;
 }
 
@@ -791,39 +762,58 @@ footer {
 }
 
 .drop {
+  position: relative;
   background: var(--surface);
-  border: 1px dashed var(--accent);
-  padding: 25px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  padding: 20px 16px;
   text-align: center;
-  min-height: 150px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  gap: 10px;
-  cursor: pointer;
+  gap: 8px;
+}
+
+.drop:hover,
+.drop:focus-within {
+  border-color: var(--accent);
 }
 
 .drop.is-dragover {
   background: var(--raised);
+  border-color: var(--accent);
   border-style: solid;
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.drop svg {
-  width: 30px;
-  height: 30px;
+.drop.has-files {
+  border-color: var(--accent);
+}
+
+.drop > svg {
+  width: 33px;
+  height: 33px;
   color: var(--accent);
 }
 
-.drop input {
-  width: 100%;
-  min-width: 0;
-  max-width: 300px;
+.file-picker-heading {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.file-browse {
+  min-height: 40px;
+  margin: 3px 0 1px;
+  padding: 8px 18px;
   font-size: 13px;
 }
 
-.drop small {
+.file-picker-details {
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .error-list {
@@ -842,16 +832,60 @@ footer {
 }
 
 .file-list {
-  margin: 12px 0;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
   overflow-wrap: anywhere;
+  display: grid;
+  gap: 6px;
 }
 
-.file-list li {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
+.file-list:empty {
+  margin: 0;
+}
+
+.selected-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.selected-file > svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.selected-file-info {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.selected-file-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.selected-file-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.file-remove {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .field-grid {
@@ -1209,9 +1243,18 @@ footer {
 }
 
 .drop-compact {
-  min-height: 110px;
-  padding: 16px;
+  padding: 14px 10px;
+  gap: 7px;
   margin-top: 14px;
+}
+
+.drop-compact > svg {
+  width: 27px;
+  height: 27px;
+}
+
+.drop-compact .file-picker-heading {
+  font-size: 14px;
 }
 
 .digest-list {
@@ -1286,20 +1329,6 @@ footer {
 .pw-output-value {
   font-size: 14px;
   letter-spacing: 0.3px;
-}
-
-.archive-file-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.queue-remove-btn {
-  min-height: 36px;
-  padding: 6px 10px;
-  font-size: 12px;
 }
 
 .batch-settings {
@@ -1435,7 +1464,7 @@ footer {
 
 .sign-upload-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 14px;
   align-items: start;
 }

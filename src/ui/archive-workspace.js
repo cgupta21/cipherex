@@ -9,6 +9,7 @@ import {
   formatByteSize,
   sanitizeFilename,
 } from '../security/guards.js';
+import { createFilePicker, createSelectedFileRow } from './file-picker.js';
 
 /**
  * Create the Secure Archives workspace controls (Create Secure Archive / Open Secure Archive).
@@ -54,25 +55,13 @@ export function createArchiveWorkspaceControls({
   modeBar.append(createBtn, openBtn);
 
   // Dropzone for create (multi) and open (single .cipherex)
-  const dropZone = createSafeElement('label', {
-    className: 'drop',
-    attrs: { for: 'file-picker' },
+  const picker = createFilePicker({
+    label: 'Choose files for Secure Archives',
+    heading: 'Drag & drop your files',
+    details: `All file types · Max ${MAX_ARCHIVE_ENTRIES} files · 40.00 MiB combined · flat filenames`,
+    multiple: true,
+    onFiles: handleIncomingFiles,
   });
-  const fileInput = createSafeElement('input', {
-    attrs: {
-      id: 'file-picker',
-      type: 'file',
-      multiple: '',
-      'aria-label': 'Choose files for Secure Archives',
-    },
-  });
-  const dropTitle = createSafeElement('strong', {
-    text: 'Drop files here or choose locally',
-  });
-  const dropSub = createSafeElement('small', {
-    text: `Max ${MAX_ARCHIVE_ENTRIES} files · up to 40.00 MiB combined · flat filenames`,
-  });
-  dropZone.append(dropTitle, fileInput, dropSub);
 
   const errorListEl = createSafeElement('ul', {
     className: 'error-list',
@@ -112,30 +101,25 @@ export function createArchiveWorkspaceControls({
 
   function renderFileList() {
     fileListEl.replaceChildren();
+    picker.setSelected(mode === 'create' ? createEntries.length > 0 : Boolean(openFileEntry));
     if (mode === 'create') {
       let total = 0;
       for (const entry of createEntries) {
         total += entry.size;
-        const li = createSafeElement('li', { className: 'archive-file-item' });
-        li.append(
-          createSafeElement('span', {
-            text: `${entry.name} — ${formatByteSize(entry.size)}`,
+        fileListEl.appendChild(
+          createSelectedFileRow({
+            name: entry.name,
+            size: entry.size,
+            onRemove: () => {
+              createEntries = createEntries.filter((e) => e.id !== entry.id);
+              renderFileList();
+              clearResult();
+              onFilesChange();
+              onValidationChange();
+              picker.browse.focus();
+            },
           })
         );
-        const rmBtn = createSafeElement('button', {
-          className: 'secondary queue-remove-btn',
-          text: 'Remove',
-          attrs: { type: 'button', 'aria-label': `Remove ${entry.name}` },
-        });
-        rmBtn.addEventListener('click', () => {
-          createEntries = createEntries.filter((e) => e.id !== entry.id);
-          renderFileList();
-          clearResult();
-          onFilesChange();
-          onValidationChange();
-        });
-        li.appendChild(rmBtn);
-        fileListEl.appendChild(li);
       }
       sizeSummaryEl.textContent = `${createEntries.length} ${createEntries.length === 1 ? 'file' : 'files'} · ${formatByteSize(total)} / 40.00 MiB combined`;
       sizeSummaryEl.hidden = false;
@@ -143,8 +127,10 @@ export function createArchiveWorkspaceControls({
       sizeSummaryEl.hidden = true;
       if (openFileEntry) {
         fileListEl.appendChild(
-          createSafeElement('li', {
-            text: `${openFileEntry.displayName} — ${formatByteSize(openFileEntry.size)}`,
+          createSelectedFileRow({
+            name: openFileEntry.displayName,
+            size: openFileEntry.size,
+            onRemove: () => picker.clear(),
           })
         );
       }
@@ -217,21 +203,6 @@ export function createArchiveWorkspaceControls({
     }
   }
 
-  fileInput.addEventListener('change', () => {
-    handleIncomingFiles(fileInput.files);
-    fileInput.value = '';
-  });
-  dropZone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropZone.classList.add('is-dragover');
-  });
-  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragover'));
-  dropZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropZone.classList.remove('is-dragover');
-    if (e.dataTransfer?.files) handleIncomingFiles(e.dataTransfer.files);
-  });
-
   function updateHints() {
     const pw = pwField.input.value;
     if (mode === 'create') {
@@ -269,15 +240,15 @@ export function createArchiveWorkspaceControls({
     confirmField.wrap.hidden = !isCreate;
     pwField.input.autocomplete = isCreate ? 'new-password' : 'current-password';
     if (isCreate) {
-      fileInput.setAttribute('multiple', '');
-      fileInput.removeAttribute('accept');
-      dropTitle.textContent = 'Drop files here or choose locally';
-      dropSub.textContent = `Max ${MAX_ARCHIVE_ENTRIES} files · up to 40.00 MiB combined · flat filenames`;
+      picker.input.setAttribute('multiple', '');
+      picker.input.removeAttribute('accept');
+      picker.title.textContent = 'Drag & drop your files';
+      picker.description.textContent = `All file types · Max ${MAX_ARCHIVE_ENTRIES} files · 40.00 MiB combined · flat filenames`;
     } else {
-      fileInput.removeAttribute('multiple');
-      fileInput.setAttribute('accept', '.cipherex');
-      dropTitle.textContent = 'Drop a .cipherex archive here or choose locally';
-      dropSub.textContent = 'Max 1 .cipherex file · authenticated decryption';
+      picker.input.removeAttribute('multiple');
+      picker.input.setAttribute('accept', '.cipherex');
+      picker.title.textContent = 'Drag & drop your archive';
+      picker.description.textContent = 'CIPHEREX archive (.cipherex) · Up to 50.02 MiB';
     }
     errorListEl.replaceChildren();
     errorListEl.hidden = true;
@@ -345,7 +316,7 @@ export function createArchiveWorkspaceControls({
 
   return {
     modeBar,
-    dropZone,
+    dropZone: picker.drop,
     errorListEl,
     fileListEl,
     sizeSummaryEl,

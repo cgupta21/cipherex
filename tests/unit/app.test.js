@@ -172,15 +172,17 @@ describe('CIPHEREX Phase 01 App', () => {
     cleanupRouter();
   });
 
-  it('switches themes and persists preference in localStorage', () => {
+  it('keeps the document dark with no toggle or theme preference handling', () => {
+    window.localStorage.setItem('cipherex-theme', 'light');
+    const read = vi.spyOn(window.localStorage, 'getItem');
+    const write = vi.spyOn(window.localStorage, 'setItem');
     const { cleanupRouter } = initApp();
-    const themeBtn = document.getElementById('theme');
-
+    expect(indexHtml).toContain('data-theme="dark"');
+    expect(indexHtml).toContain('name="color-scheme" content="dark"');
+    expect(document.getElementById('theme')).toBeNull();
     expect(document.documentElement.dataset.theme).toBe('dark');
-    themeBtn.click();
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(window.localStorage.getItem('cipherex-theme')).toBe('light');
-
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
     cleanupRouter();
   });
 

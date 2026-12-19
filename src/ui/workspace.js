@@ -12,6 +12,7 @@ import {
   getEngineCapability,
 } from '../security/worker-boundary.js';
 import { createToolIcon } from './icons.js';
+import { createFilePicker, createSelectedFileRow, describeFileLimits } from './file-picker.js';
 import {
   buildTextReportFilename,
   createCopyButton,
@@ -274,7 +275,7 @@ export function initWorkspaceView({ state, elements, announce }) {
     return { fieldset, checkboxes };
   }
 
-  function renderFileFeedback(fileListEl, errorListEl) {
+  function renderFileFeedback(fileListEl, errorListEl, filePicker) {
     const { selectedFiles, validationErrors } = state.getState();
 
     errorListEl.replaceChildren();
@@ -284,10 +285,14 @@ export function initWorkspaceView({ state, elements, announce }) {
     }
 
     fileListEl.replaceChildren();
+    filePicker.setSelected(selectedFiles.length > 0);
     for (const entry of selectedFiles) {
       fileListEl.appendChild(
-        createSafeElement('li', {
-          text: `${entry.displayName} — ${entry.formattedSize} (${entry.type})`,
+        createSelectedFileRow({
+          name: entry.displayName,
+          size: entry.size,
+          type: entry.type,
+          onRemove: () => filePicker.clear(),
         })
       );
     }
@@ -872,35 +877,6 @@ export function initWorkspaceView({ state, elements, announce }) {
           )
         : null;
 
-      const dropZone = createSafeElement('label', {
-        className: 'drop',
-        attrs: { for: 'file-picker' },
-      });
-      dropZoneEl = dropZone;
-
-      const fileInput = createSafeElement('input', {
-        attrs: {
-          id: 'file-picker',
-          type: 'file',
-          'aria-label': `Choose ${isMultiple ? 'files' : 'a file'} for ${tool.title}`,
-          multiple: isMultiple ? '' : null,
-          accept: acceptAttr,
-        },
-      });
-
-      const limitSummary = `Max ${tool.fileLimits.maxFiles} ${
-        isMultiple ? 'files' : 'file'
-      } · up to ${formatByteSize(tool.fileLimits.maxFileSizeBytes)} each`;
-
-      dropZone.append(
-        createToolIcon(tool.icon),
-        createSafeElement('strong', {
-          text: `Drop ${isMultiple ? 'files' : 'a file'} here or choose locally`,
-        }),
-        fileInput,
-        createSafeElement('small', { text: limitSummary })
-      );
-
       errorListEl = createSafeElement('ul', {
         className: 'error-list',
         attrs: { role: 'alert', 'aria-live': 'assertive', hidden: '' },
@@ -915,7 +891,7 @@ export function initWorkspaceView({ state, elements, announce }) {
         clearResultAndStage();
         const { validFiles, errors } = validateSelectedFiles(rawFiles, tool.fileLimits);
         state.setFiles(validFiles, errors);
-        renderFileFeedback(fileListEl, errorListEl);
+        renderFileFeedback(fileListEl, errorListEl, filePicker);
 
         if (isMetadataTool) {
           inspectedMetadata = null;
@@ -963,29 +939,17 @@ export function initWorkspaceView({ state, elements, announce }) {
         }
       };
 
-      fileInput.addEventListener('change', () => {
-        handleFiles(fileInput.files);
+      const filePicker = createFilePicker({
+        label: `Choose ${isMultiple ? 'files' : 'a file'} for ${tool.title}`,
+        heading: isMultiple ? 'Drag & drop your files' : 'Drag & drop your file',
+        details: describeFileLimits(tool.fileLimits),
+        multiple: isMultiple,
+        accept: acceptAttr,
+        onFiles: handleFiles,
       });
-
-      dropZone.addEventListener('dragover', (event) => {
-        event.preventDefault();
-        dropZone.classList.add('is-dragover');
-      });
-
-      dropZone.addEventListener('dragleave', () => {
-        dropZone.classList.remove('is-dragover');
-      });
-
-      dropZone.addEventListener('drop', (event) => {
-        event.preventDefault();
-        dropZone.classList.remove('is-dragover');
-        if (event.dataTransfer?.files) {
-          handleFiles(event.dataTransfer.files);
-        }
-      });
-
-      formEl.append(dropZone, errorListEl, fileListEl);
-      renderFileFeedback(fileListEl, errorListEl);
+      dropZoneEl = filePicker.drop;
+      formEl.append(dropZoneEl, errorListEl, fileListEl);
+      renderFileFeedback(fileListEl, errorListEl, filePicker);
     }
 
     const fieldGrid = createSafeElement('div', { className: 'field-grid' });
@@ -1139,6 +1103,12 @@ export function initWorkspaceView({ state, elements, announce }) {
     }
 
     function updateActionAvailability() {
+      const selectionBusy = isProcessing || Boolean(batchControls?.isRunning());
+      for (const control of formEl.querySelectorAll(
+        '.drop input[type="file"], .file-browse, .file-remove'
+      )) {
+        control.disabled = selectionBusy;
+      }
       if (!isActiveTool || !capability.available || isProcessing) {
         processBtn.disabled = true;
         processBtn.setAttribute('aria-disabled', 'true');

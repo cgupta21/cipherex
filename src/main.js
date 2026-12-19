@@ -2,7 +2,6 @@ import { cancelActiveOperation } from './security/worker-boundary.js';
 import { registerGlobalErrorHandlers } from './core/errors.js';
 import { initRouter } from './core/router.js';
 import { createWorkspaceState } from './core/state.js';
-import { initTheme } from './core/theme.js';
 import { createAnnouncer, focusMainLandmark, initMoreToolsMenu } from './ui/a11y.js';
 import { initBrandingAnimation } from './ui/branding.js';
 import { initLandingView } from './ui/landing.js';
@@ -18,7 +17,6 @@ export function initApp() {
   const workspaceEl = document.getElementById('workspace');
   const homeNavEl = document.getElementById('home-nav');
   const toolsNavEl = document.getElementById('tools-nav');
-  const themeBtn = document.getElementById('theme');
   const moreMenuEl = document.getElementById('more-tools');
   const blueprintEl = document.getElementById('blueprint');
   const replayBtn = document.getElementById('replay');
@@ -34,7 +32,6 @@ export function initApp() {
     announce(safeMessage);
   });
 
-  initTheme(themeBtn);
   initMoreToolsMenu(moreMenuEl);
   initBrandingAnimation(blueprintEl, replayBtn, announce);
 

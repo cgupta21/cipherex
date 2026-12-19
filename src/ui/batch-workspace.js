@@ -2,6 +2,7 @@ import {
   BATCH_OPERATIONS,
   BATCH_STATUS,
   MAX_BATCH_FILES,
+  MAX_BATCH_INPUT_BYTES,
   MAX_BATCH_RETAINED_BYTES,
   buildBatchOutputsZip,
   deduplicateFilename,
@@ -14,6 +15,7 @@ import {
   formatByteSize,
   sanitizeFilename,
 } from '../security/guards.js';
+import { createFilePicker, createSelectedFileRow } from './file-picker.js';
 
 function buildBatchOutputFilename(item, opId, resultMeta) {
   if (opId === 'encrypt') {
@@ -129,25 +131,22 @@ export function createBatchWorkspaceControls({
   settingsBox.append(pwGrid, metaNote, hashFieldset);
 
   // Dropzone
-  const dropZone = createSafeElement('label', {
-    className: 'drop',
-    attrs: { for: 'file-picker' },
+  function describeBatchLimits() {
+    const formats =
+      operationId === 'decrypt'
+        ? 'CIPHEREX (.cipherex)'
+        : operationId === 'metadata'
+          ? 'JPEG, PNG, WebP, PDF'
+          : 'All file types';
+    return `${formats} · ${formatByteSize(BATCH_OPERATIONS[operationId].maxFileBytes)} each · Max ${MAX_BATCH_FILES} files / ${formatByteSize(MAX_BATCH_INPUT_BYTES)} combined`;
+  }
+  const picker = createFilePicker({
+    label: 'Choose files for Batch Processing',
+    heading: 'Drag & drop your files',
+    details: describeBatchLimits(),
+    multiple: true,
+    onFiles: handleFiles,
   });
-  const fileInput = createSafeElement('input', {
-    attrs: {
-      id: 'file-picker',
-      type: 'file',
-      multiple: '',
-      'aria-label': 'Choose files for Batch Processing',
-    },
-  });
-  dropZone.append(
-    createSafeElement('strong', { text: 'Drop multiple files here or choose locally' }),
-    fileInput,
-    createSafeElement('small', {
-      text: `Max ${MAX_BATCH_FILES} files · up to 100.00 MiB combined · processed sequentially`,
-    })
-  );
 
   const errorListEl = createSafeElement('ul', {
     className: 'error-list',
@@ -204,6 +203,7 @@ export function createBatchWorkspaceControls({
 
   function renderQueue() {
     queueListEl.replaceChildren();
+    picker.setSelected(queue.length > 0);
     let completed = 0;
     let failed = 0;
     let cancelled = 0;
@@ -212,6 +212,26 @@ export function createBatchWorkspaceControls({
       if (item.status === BATCH_STATUS.COMPLETED) completed += 1;
       if (item.status === BATCH_STATUS.FAILED) failed += 1;
       if (item.status === BATCH_STATUS.CANCELLED) cancelled += 1;
+
+      if (!isRunning && item.status === BATCH_STATUS.PENDING) {
+        const selectedRow = createSelectedFileRow({
+          name: item.displayName,
+          size: item.size,
+          type: item.status,
+          onRemove: () => {
+            if (isRunning) return;
+            queue = queue.filter((entry) => entry.id !== item.id);
+            clearResult();
+            renderQueue();
+            onValidationChange();
+            picker.browse.focus();
+          },
+        });
+        selectedRow.classList.add('batch-item');
+        selectedRow.dataset.status = 'pending';
+        queueListEl.appendChild(selectedRow);
+        continue;
+      }
 
       const row = createSafeElement('li', {
         className: 'digest-row batch-item',
@@ -270,24 +290,10 @@ export function createBatchWorkspaceControls({
     if (errors.length > 0) announce(errors[0]);
   }
 
-  fileInput.addEventListener('change', () => {
-    handleFiles(fileInput.files);
-    fileInput.value = '';
-  });
-  dropZone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropZone.classList.add('is-dragover');
-  });
-  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragover'));
-  dropZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropZone.classList.remove('is-dragover');
-    if (e.dataTransfer?.files) handleFiles(e.dataTransfer.files);
-  });
-
   opSelect.addEventListener('change', () => {
     if (isRunning) return;
     operationId = opSelect.value;
+    picker.description.textContent = describeBatchLimits();
     pwGrid.hidden = operationId !== 'encrypt' && operationId !== 'decrypt';
     confirmField.wrap.hidden = operationId !== 'encrypt';
     pwField.input.autocomplete = operationId === 'encrypt' ? 'new-password' : 'current-password';
@@ -509,7 +515,7 @@ export function createBatchWorkspaceControls({
   return {
     opWrap,
     settingsBox,
-    dropZone,
+    dropZone: picker.drop,
     errorListEl,
     progressEl,
     queueListEl,

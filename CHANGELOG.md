@@ -2,6 +2,16 @@
 
 All notable changes to CIPHEREX are documented in this file.
 
+## [1.0.2] - 2026-12-19
+
+### UI Maintenance Release
+
+- Introduced the shared custom file picker across all 11 applicable tools, with file-format and size guidance, drag-and-drop, keyboard-accessible browsing, and selected-file removal or replacement.
+- Made the Architectural Blueprint dark theme permanent, removed the theme toggle and obsolete preference handling, and ensured previous light preferences cannot activate light mode.
+- Preserved existing file validation, format and size limits, cryptography, workers, dependencies, security headers, and all 12 tools.
+- Owner-approved local candidate verification passed 328/328 checks (148 unit and integration, 144 local browser, and 36 local production-configured smoke tests). All three local all-tool offline runs are included in the browser count.
+- See the [v1.0.2 GitHub Release](https://github.com/cgupta21/cipherex/releases/tag/v1.0.2) for live deployment acceptance results.
+
 ## [1.0.1] - 2026-12-19
 
 ### Maintenance and Security Patch

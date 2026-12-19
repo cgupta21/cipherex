@@ -14,6 +14,7 @@ import {
   sanitizeFilename,
   validateSelectedFiles,
 } from '../security/guards.js';
+import { createFilePicker, createSelectedFileRow } from './file-picker.js';
 
 /**
  * Build a safe detached-signature download filename from an untrusted original
@@ -29,17 +30,14 @@ export function buildSignatureFilename(originalName) {
 
 function createUploadZone({ id, title, subtitle, accept, onFiles }) {
   const wrap = createSafeElement('div', { className: 'sign-upload' });
-  const drop = createSafeElement('label', {
-    className: 'drop drop-compact',
-    attrs: { for: id },
-  });
-  const input = createSafeElement('input', {
-    attrs: {
-      id,
-      type: 'file',
-      'aria-label': title,
-      ...(accept ? { accept } : {}),
-    },
+  const picker = createFilePicker({
+    id,
+    label: title,
+    heading: title,
+    details: subtitle,
+    accept,
+    compact: true,
+    onFiles,
   });
   const errorList = createSafeElement('ul', {
     className: 'error-list',
@@ -50,29 +48,7 @@ function createUploadZone({ id, title, subtitle, accept, onFiles }) {
     attrs: { 'aria-live': 'polite' },
   });
 
-  drop.append(
-    createSafeElement('strong', { text: title }),
-    input,
-    createSafeElement('small', { text: subtitle })
-  );
-  wrap.append(drop, errorList, fileList);
-
-  input.addEventListener('change', () => {
-    onFiles(input.files);
-    input.value = '';
-  });
-  drop.addEventListener('dragover', (event) => {
-    event.preventDefault();
-    drop.classList.add('is-dragover');
-  });
-  drop.addEventListener('dragleave', () => drop.classList.remove('is-dragover'));
-  drop.addEventListener('drop', (event) => {
-    event.preventDefault();
-    drop.classList.remove('is-dragover');
-    if (event.dataTransfer?.files) {
-      onFiles(event.dataTransfer.files);
-    }
-  });
+  wrap.append(picker.drop, errorList, fileList);
 
   function renderFeedback(entry, errors) {
     errorList.replaceChildren();
@@ -82,16 +58,19 @@ function createUploadZone({ id, title, subtitle, accept, onFiles }) {
     }
 
     fileList.replaceChildren();
+    picker.setSelected(Boolean(entry));
     if (entry) {
       fileList.appendChild(
-        createSafeElement('li', {
-          text: `${entry.displayName} — ${entry.formattedSize || formatByteSize(entry.size)}`,
+        createSelectedFileRow({
+          name: entry.displayName,
+          size: entry.size,
+          onRemove: () => picker.clear(),
         })
       );
     }
   }
 
-  return { wrap, drop, input, errorList, fileList, renderFeedback };
+  return { wrap, errorList, renderFeedback };
 }
 
 function createDisclosure(title, items, id) {
@@ -236,13 +215,13 @@ export function createSignatureWorkspaceControls({
   const signUploadGrid = createSafeElement('div', { className: 'sign-upload-grid' });
   const signFileZone = createUploadZone({
     id: 'sign-file-picker',
-    title: 'Drop original file here or choose locally',
+    title: 'Drag & drop original file',
     subtitle: 'Original file · 0 B to 50.00 MiB · empty files supported',
     onFiles: (rawList) => handleOriginalFiles('signFile', signFileZone, rawList),
   });
   const signKeyZone = createUploadZone({
     id: 'sign-key-picker',
-    title: 'Drop encrypted private key here or choose locally',
+    title: 'Drag & drop encrypted private key',
     subtitle: 'Encrypted private key (.cipherex) · max 64 KiB',
     accept: '.cipherex',
     onFiles: (rawList) => handleSignKeyFile(rawList),
@@ -278,20 +257,20 @@ export function createSignatureWorkspaceControls({
   const verifyUploadGrid = createSafeElement('div', { className: 'sign-upload-grid' });
   const verifyFileZone = createUploadZone({
     id: 'sign-verify-file-picker',
-    title: 'Drop original file here or choose locally',
+    title: 'Drag & drop original file',
     subtitle: 'Original file · 0 B to 50.00 MiB',
     onFiles: (rawList) => handleOriginalFiles('verifyFile', verifyFileZone, rawList),
   });
   const verifySigZone = createUploadZone({
     id: 'sign-sig-picker',
-    title: 'Drop detached .sig signature here or choose locally',
+    title: 'Drag & drop detached signature',
     subtitle: 'IEEE P1363 detached signature · exactly 64 bytes',
     accept: '.sig',
     onFiles: (rawList) => handleSignatureFile(rawList),
   });
   const verifyPubKeyZone = createUploadZone({
     id: 'sign-pubkey-picker',
-    title: 'Drop trusted public key (.pem) here or choose locally',
+    title: 'Drag & drop trusted public key',
     subtitle: 'SPKI PEM ECDSA P-256 public key · max 16 KiB',
     accept: '.pem',
     onFiles: (rawList) => handlePublicKeyFile(rawList),

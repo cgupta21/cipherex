@@ -1,17 +1,17 @@
 # CIPHEREX
 
-![Version](https://img.shields.io/badge/version-v1.0.1-FFC93C?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.0.2-FFC93C?style=flat-square)
 ![Status](https://img.shields.io/badge/status-stable%20%E2%80%94%20maintenance%20mode-2B2D21?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-319%2F319%20passing-brightgreen?style=flat-square)
-![Release](https://img.shields.io/badge/release-v1.0.1-FFC93C?style=flat-square)
+![Tests](https://img.shields.io/badge/candidate%20tests-328%2F328%20passing-brightgreen?style=flat-square)
+![Release](https://img.shields.io/badge/release-v1.0.2-FFC93C?style=flat-square)
 
 Privacy-first browser-based file security and protection toolkit. All processing runs locally in your browser with zero file uploads, no backend, no database, no accounts, and no telemetry.
 
 - **Live Application**: https://cipherex.pages.dev/
 - **Repository**: https://github.com/cgupta21/cipherex
-- **Release**: https://github.com/cgupta21/cipherex/releases/tag/v1.0.1
+- **Release**: https://github.com/cgupta21/cipherex/releases/tag/v1.0.2
 - **Status**: Stable — Maintenance Mode (`13/13` development phases completed · `12/12` tools active)
 - **Design System**: 07 — Architectural Blueprint
 - **Logo**: 08 — Triangular Cipher
@@ -37,6 +37,8 @@ Privacy-first browser-based file security and protection toolkit. All processing
 | **Permanent Redaction**    | Destructive pixel-based redaction emitting fresh PNGs or image-only PDFs           | PDF (`20` pages, `150 DPI`), JPEG/JPG, PNG, static WebP up to `25 MiB` (`50 MiB` max export) |
 | **Batch Processing**       | Sequential multi-file queue for Encryption, Decryption, Metadata, and Hashing      | Up to `20` files, `100 MiB` input, `80 MiB` retained output                                  |
 
+All eleven file-based tools use the shared file picker with drag-and-drop, keyboard-accessible browsing, format and size guidance, and selected-file removal or replacement. CIPHEREX uses the permanent Architectural Blueprint dark theme, including when a previous light-mode preference exists.
+
 ## Cryptography & Architecture
 
 - **Symmetric Encryption (`.cipherex` v1)**: Native Web Crypto `AES-256-GCM` (`128`-bit auth tag), `PBKDF2-HMAC-SHA-256` (`600,000` iterations), random `16`-byte salt, random `12`-byte IV, non-extractable `CryptoKey`, and AAD-authenticated binary header.
@@ -51,7 +53,7 @@ Privacy-first browser-based file security and protection toolkit. All processing
 - **100% client-side**: User files, passwords, keys, signatures, and outputs never leave the device.
 - **Dedicated Web Workers**: Crypto, PDF/WASM, metadata, hashing, archive, and signing run off the main thread with operation IDs, stale-response rejection, and immediate `worker.terminate()` cancellation.
 - **Strict Content Security Policy**: Enforced via `<meta>` tag and `public/_headers` (`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
-- **No sensitive storage**: Only the non-sensitive `cipherex-theme` preference is stored in `localStorage`. Passwords, keys, file contents, and results are never persisted to `localStorage`, `sessionStorage`, IndexedDB, or cookies.
+- **No sensitive storage**: The permanent dark theme requires no stored preference. Passwords, keys, file contents, and results are never persisted to `localStorage`, `sessionStorage`, IndexedDB, or cookies.
 
 ## Offline Functionality & PWA
 
@@ -66,7 +68,7 @@ CIPHEREX supports installable Progressive Web App mode and opt-in **Full Offline
 
 ## Technology Stack & Project Structure
 
-- **Frontend**: Vanilla ES2022 JavaScript, HTML5, CSS3 (Architectural Blueprint dark & light themes)
+- **Frontend**: Vanilla ES2022 JavaScript, HTML5, CSS3 (Architectural Blueprint permanent dark theme)
 - **Build & Runtime**: Vite `6` (`dist/` output), Node.js `26.15.0` (pinned in `.nvmrc`)
 - **Dependencies** (exact-pinned): `@wasm-zoo/qpdf@0.1.2`, `fflate@0.8.4`, `pdf-lib@1.17.1`, `pdfjs-dist@6.5.438`
 - **Testing & Quality**: Vitest, Playwright (Chromium, Firefox, WebKit), ESLint, Prettier
@@ -111,6 +113,24 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 npx playwright test --config=playwright.prod.config.js
 ```
 
+## UI Maintenance Release Verification (`v1.0.2`)
+
+The owner approved the UI candidate after the following checks passed on the local build. The release version was then updated to `v1.0.2`.
+
+| Candidate verification                         | Result  |
+| ---------------------------------------------- | ------- |
+| Unit and integration                           | 148/148 |
+| Local Chromium                                 | 48/48   |
+| Local Firefox                                  | 48/48   |
+| Local WebKit                                   | 48/48   |
+| Local production-configured smoke (3 browsers) | 36/36   |
+| Total local candidate                          | 328/328 |
+| All-tool offline runs (included above)         | 3/3     |
+| Local offline asset integrity                  | 216/216 |
+| npm audit vulnerabilities reported             | 0       |
+
+Live deployment acceptance results are recorded in the [v1.0.2 GitHub Release](https://github.com/cgupta21/cipherex/releases/tag/v1.0.2).
+
 ## Maintenance Patch Verification (`v1.0.1`)
 
 | Verification                                 | Result  |
@@ -147,11 +167,11 @@ See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for deployment v
 | Deployed asset integrity                                        | 216/216 |
 | npm audit vulnerabilities reported                              | 0       |
 
-## Performance & Footprint (`v1.0.1`)
+## Performance & Footprint (`v1.0.2`)
 
-- **Main JS**: `165.28 kB` raw / `53.43 kB` gzip (`dist/assets/index-CgE0Oxzt.js`)
-- **Main CSS**: `20.37 kB` raw / `4.99 kB` gzip (`dist/assets/index-C2PGWTqQ.css`)
-- **Full offline cache**: approximately `7.66 MiB` (`8,035,264` bytes), build ID `51e5fd6876cddb9d`
+- **Main JS**: `164.72 kB` raw / `53.51 kB` gzip (`dist/assets/index-C5w0fP1q.js`)
+- **Main CSS**: `20.66 kB` raw / `5.03 kB` gzip (`dist/assets/index-Bs72i20L.css`)
+- **Full offline cache**: approximately `7.66 MiB` (`8,034,754` bytes), build ID `04a80e29a7b3a69b`
 - **Offline assets**: `216` (`7` shell assets)
 - **Backend**: None · **Database**: None · **Authentication**: None
 

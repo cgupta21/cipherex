@@ -225,7 +225,7 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     await expect(page.locator('#work-result')).toBeHidden();
   });
 
-  test('supports tool search, category filtering, and theme persistence', async ({ page }) => {
+  test('supports tool search, category filtering, and permanent dark mode', async ({ page }) => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Verify' }).click();
@@ -238,10 +238,16 @@ test.describe('CIPHEREX Phase 02 E2E', () => {
     await expect(page.locator('#tool-grid .tool-card[href="#tool/hash"]')).toBeVisible();
     await expect(page.locator('#tool-grid .tool-card[href="#tool/batch"]')).toBeVisible();
 
-    await page.locator('#theme').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('#theme')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+    await page.evaluate(() => localStorage.setItem('cipherex-theme', 'light'));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 17, 14)');
+    expect(await page.evaluate(() => localStorage.getItem('cipherex-theme'))).toBe('light');
   });
 
   test('handles PDF type validation and workspace reset', async ({ page }) => {

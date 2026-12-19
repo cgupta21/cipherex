@@ -1,6 +1,6 @@
 # CIPHEREX Architecture
 
-Version: `0.11.0` (Phase 11)
+Version: `1.0.2` (maintenance release)
 
 ## Architectural Principles
 
@@ -33,8 +33,7 @@ CIPHEREX/
 │   │   ├── errors.js              # Safe error normalization and global handlers
 │   │   ├── registry.js            # 12 workspace definitions (all 12 active)
 │   │   ├── router.js              # Hash-based router (#home, #tools, #tool/<id>)
-│   │   ├── state.js               # Ephemeral in-memory workspace state
-│   │   └── theme.js               # Dark/light theme management and persistence
+│   │   └── state.js               # Ephemeral in-memory workspace state
 │   ├── crypto/
 │   │   └── cipherex-v1.js         # Native Web Crypto AES-256-GCM + PBKDF2 + .cipherex v1 format
 │   ├── security/
@@ -47,6 +46,7 @@ CIPHEREX/
 │   │   ├── archive-workspace.js   # Secure Archives Create/Open workspace UI
 │   │   ├── batch-workspace.js     # Batch Processing sequential queue & UI
 │   │   ├── branding.js            # Keystone Lock animation controller (~1.8s)
+│   │   ├── file-picker.js         # Shared accessible file selection and selected-file display
 │   │   ├── hash-workspace.js      # Hash Generator & Integrity Verification workspace controls
 │   │   ├── icons.js               # Safe SVG icon factory
 │   │   ├── landing.js             # Toolkit grid, category filters, search

@@ -466,8 +466,7 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
     await expect(page.locator('#pw-entropy-info')).toContainText('Exact entropy:');
 
     const baseline = await readStorageSnapshot();
-    expect(Object.keys(baseline.local)).toEqual(['cipherex-theme']);
-    expect(['dark', 'light']).toContain(baseline.local['cipherex-theme']);
+    expect(baseline.local).toEqual({});
     expect(baseline.session).toEqual({});
     expect(baseline.cookies).toBe('');
     expect(baseline.idbNames).toEqual([]);
@@ -858,8 +857,7 @@ test.describe('CIPHEREX Production Smoke Suite', () => {
       return { local, session, cookies: document.cookie };
     });
 
-    // Only the legitimate theme preference may persist
-    expect(Object.keys(storage.local)).toEqual(['cipherex-theme']);
+    expect(storage.local).toEqual({});
     expect(storage.session).toEqual({});
     expect(storage.cookies).toBe('');
 

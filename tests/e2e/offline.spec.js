@@ -331,7 +331,7 @@ test.describe('CIPHEREX Phase 10 Offline Support', () => {
       sessionKeys: Object.keys(sessionStorage),
       cookies: document.cookie,
     }));
-    expect(storage.localKeys.filter((k) => k !== 'cipherex-theme')).toEqual([]);
+    expect(storage.localKeys).toEqual([]);
     expect(storage.sessionKeys).toEqual([]);
     expect(storage.cookies).toBe('');
 

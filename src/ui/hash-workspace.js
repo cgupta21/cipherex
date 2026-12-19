@@ -5,6 +5,7 @@ import {
   validateExpectedChecksum,
 } from '../hash/hash-engine.js';
 import { createSafeElement, formatByteSize, sanitizeFilename } from '../security/guards.js';
+import { createFilePicker, createSelectedFileRow, describeFileLimits } from './file-picker.js';
 
 const textEncoder = new TextEncoder();
 
@@ -269,22 +270,14 @@ export function createIntegrityControls({
     className: 'compare-wrap',
     attrs: { hidden: '' },
   });
-  const compareDrop = createSafeElement('label', {
-    className: 'drop drop-compact',
-    attrs: { for: 'file-picker-compare' },
+  const comparePicker = createFilePicker({
+    id: 'file-picker-compare',
+    label: 'Choose comparison file for Integrity Verification',
+    heading: 'Drag & drop your comparison file',
+    details: describeFileLimits(fileLimits),
+    compact: true,
+    onFiles: handleComparisonFiles,
   });
-  const compareInput = createSafeElement('input', {
-    attrs: {
-      id: 'file-picker-compare',
-      type: 'file',
-      'aria-label': 'Choose comparison file for Integrity Verification',
-    },
-  });
-  compareDrop.append(
-    createSafeElement('strong', { text: 'Drop comparison file here or choose locally' }),
-    compareInput,
-    createSafeElement('small', { text: 'Comparison file · up to 50.00 MiB' })
-  );
   const compareErrorList = createSafeElement('ul', {
     className: 'error-list',
     attrs: { role: 'alert', 'aria-live': 'assertive', hidden: '' },
@@ -293,7 +286,7 @@ export function createIntegrityControls({
     className: 'file-list',
     attrs: { id: 'compare-file-list', 'aria-live': 'polite' },
   });
-  compareWrap.append(compareDrop, compareErrorList, compareFileList);
+  compareWrap.append(comparePicker.drop, compareErrorList, compareFileList);
 
   function updateChecksumValidationHint() {
     const alg = algSelect.value;
@@ -327,10 +320,14 @@ export function createIntegrityControls({
     }
     compareFileList.replaceChildren();
     comparisonEntry = validFiles.length === 1 ? validFiles[0] : null;
+    comparePicker.setSelected(Boolean(comparisonEntry));
     if (comparisonEntry) {
       compareFileList.appendChild(
-        createSafeElement('li', {
-          text: `Comparison: ${comparisonEntry.displayName} — ${comparisonEntry.formattedSize} (${comparisonEntry.type})`,
+        createSelectedFileRow({
+          name: comparisonEntry.displayName,
+          size: comparisonEntry.size,
+          type: comparisonEntry.type,
+          onRemove: () => comparePicker.clear(),
         })
       );
       announce(`Selected comparison file ${comparisonEntry.displayName}.`);
@@ -339,18 +336,6 @@ export function createIntegrityControls({
     }
     onChange();
   }
-
-  compareInput.addEventListener('change', () => handleComparisonFiles(compareInput.files));
-  compareDrop.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    compareDrop.classList.add('is-dragover');
-  });
-  compareDrop.addEventListener('dragleave', () => compareDrop.classList.remove('is-dragover'));
-  compareDrop.addEventListener('drop', (e) => {
-    e.preventDefault();
-    compareDrop.classList.remove('is-dragover');
-    if (e.dataTransfer?.files) handleComparisonFiles(e.dataTransfer.files);
-  });
 
   function setMode(nextMode) {
     mode = nextMode;

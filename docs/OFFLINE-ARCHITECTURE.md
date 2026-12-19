@@ -2,13 +2,13 @@
 
 ## Overview
 
-CIPHEREX v0.11.0 supports offline operation through a production service worker backed by a build-generated, revisioned manifest of explicitly approved static application resources. The design uses **zero additional runtime dependencies** and only native browser APIs (Cache Storage, Service Workers, Web App Manifest, Web Crypto).
+CIPHEREX v1.0.2 supports offline operation through a production service worker backed by a build-generated, revisioned manifest of explicitly approved static application resources. The design uses **zero additional runtime dependencies** and only native browser APIs (Cache Storage, Service Workers, Web App Manifest, Web Crypto).
 
 ## Guarantees
 
 - Only allowlisted, same-origin static application assets are cached.
 - User files, encrypted/decrypted content, passwords, signing keys, generated signatures, redacted documents, processing results, blob/data URLs, external requests, and arbitrary navigation responses are **never cached**.
-- No IndexedDB or persistent application state is used for sensitive user data. Legitimate theme preferences (`cipherex-theme` in localStorage) are preserved.
+- No IndexedDB or persistent application state is used for sensitive user data. The permanent dark theme has no persisted preference.
 - Full offline readiness is never claimed based solely on `navigator.onLine` or service-worker registration; it requires verified cache integrity.
 - Runtime asset integrity checks fail closed: a MIME, size, hash, redirect/opaque, or Web Crypto error returns a safe `504 Offline` response instead of serving or caching unverified content.
 - Cached and reconstructed asset responses preserve the allowlisted production security headers.
@@ -124,13 +124,13 @@ Operation-aware: offline cache mutations are blocked while an operation is activ
 
 ## Cache-security & privacy verification
 
-Unit tests (`tests/unit/offline-cache.test.js`) cover manifest validation, ordered download/verify, resume skip-verified, corrupt re-download, abort, quota mapping, missing/corrupt detection, security header preservation, MIME policy, and state round-trip. `tests/unit/sw-update-handoff.test.js` covers activation retention/pruning, retained-cache fallback, fail-closed hashing, header preservation, per-client active-operation state, apply acknowledgement, and waiting-worker message routing. E2E/production smoke tests check browser storage after sensitive operations. Cache Storage contains application assets and offline state, while localStorage contains the theme preference. User document contents, passwords, keys, and processing outputs must remain in memory or explicit user downloads.
+Unit tests (`tests/unit/offline-cache.test.js`) cover manifest validation, ordered download/verify, resume skip-verified, corrupt re-download, abort, quota mapping, missing/corrupt detection, security header preservation, MIME policy, and state round-trip. `tests/unit/sw-update-handoff.test.js` covers activation retention/pruning, retained-cache fallback, fail-closed hashing, per-client active-operation state, apply acknowledgement, and waiting-worker message routing. E2E/production smoke tests check browser storage after sensitive operations. Cache Storage contains application assets and offline state. The app writes no theme preference to localStorage. User document contents, passwords, keys, and processing outputs must remain in memory or explicit user downloads.
 
 ## Known limitations
 
 - First-time visitors cannot use the app offline until assets are prepared while online.
 - Browser-managed storage may be evicted under storage pressure; full offline readiness must be re-verified after eviction.
 - Service workers require a secure context (HTTPS or localhost).
-- Large full-offline download (~8.0 MB v1.0.1) may exceed quota on low-storage devices; quota exhaustion is handled gracefully.
+- Large full-offline download (~8.0 MB v1.0.2) may exceed quota on low-storage devices; quota exhaustion is handled gracefully.
 - A crashed tab can leave an active marker in Cache Storage until the next operation-state check. The worker reconciles stored markers against live browser clients, removes markers for closed clients and preserves those for active windows.
 - Responses cached by an older build may lack the newly preserved security headers until the current build repopulates its caches.

@@ -136,9 +136,12 @@ test.describe('Phase 05 Hash Generator & Integrity Verification E2E', () => {
       await page.locator('#file-picker').setInputFiles(filePath);
       await page.locator('#process').click();
 
-      // Verify theme toggle stays responsive while worker hashes 50 MiB
-      await page.locator('#theme').click();
-      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      // Verify navigation remains responsive while the worker hashes 50 MiB.
+      await page.locator('#more-tools summary').click();
+      await expect(page.locator('#more-tools')).toHaveAttribute('open', '');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#more-tools')).not.toHaveAttribute('open', '');
+      await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
 
       await expect(page.locator('#work-result')).toContainText(expected, { timeout: 90000 });
     } finally {
