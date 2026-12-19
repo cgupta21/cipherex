@@ -193,6 +193,14 @@ describe('Phase 02A Cryptographic Hardening', () => {
     expect(() => decodeInnerPayload(wrongSizePayload)).toThrow(/does not match/i);
   });
 
+  it('rejects authenticated plaintext above 50 MiB even within the container size bound', () => {
+    const metadata = new TextEncoder().encode(JSON.stringify({ name: 'oversize.bin' }));
+    const payload = new Uint8Array(4 + metadata.length + MAX_PLAINTEXT_BYTES + 1);
+    new DataView(payload.buffer).setUint32(0, metadata.length, false);
+    payload.set(metadata, 4);
+    expect(() => decodeInnerPayload(payload)).toThrow(/50 MiB/i);
+  });
+
   it('cleans up worker state on postMessage failure and rapid repeated startOperation calls', async () => {
     Object.defineProperty(window, 'isSecureContext', {
       value: true,

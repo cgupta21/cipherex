@@ -434,7 +434,13 @@ export function extractValidatedZip(zipBytes) {
 
   unzipper.register(UnzipPassThrough);
   unzipper.register(UnzipInflate);
-  unzipper.push(zipBytes, true);
+  // Bound each synchronous inflate call so a forged declared size cannot
+  // trigger expansion of the entire compressed entry before the limit check.
+  const chunkSize = 4 * 1024;
+  for (let offset = 0; offset < zipBytes.byteLength && !fatalError; offset += chunkSize) {
+    const end = Math.min(offset + chunkSize, zipBytes.byteLength);
+    unzipper.push(zipBytes.subarray(offset, end), end === zipBytes.byteLength);
+  }
 
   if (fatalError) {
     throw fatalError;

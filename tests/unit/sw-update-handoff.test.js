@@ -67,7 +67,13 @@ function buildManifest(buildId) {
   };
 }
 
-async function setupEnvironment({ manifest, state, cachesImpl, assetFetch }) {
+async function setupEnvironment({
+  manifest,
+  state,
+  cachesImpl,
+  assetFetch,
+  clientIds = ['tab-a', 'tab-b', 'tab-c'],
+}) {
   const listeners = new Map();
   const posted = [];
   const claim = vi.fn(async () => {});
@@ -77,7 +83,8 @@ async function setupEnvironment({ manifest, state, cachesImpl, assetFetch }) {
     skipWaiting,
     clients: {
       claim,
-      matchAll: async () => [{ postMessage: (message) => posted.push(message) }],
+      matchAll: async () =>
+        clientIds.map((id) => ({ id, postMessage: (message) => posted.push(message) })),
     },
     addEventListener: (type, handler) => {
       listeners.set(type, [...(listeners.get(type) ?? []), handler]);
@@ -141,7 +148,7 @@ function dispatchFetch(listeners, request) {
 function dispatchMessage(listeners, data, source) {
   const handler = listeners.get('message')?.[0];
   if (!handler) throw new Error('message listener missing');
-  handler({ data, source });
+  handler({ data, source, waitUntil: () => {} });
 }
 
 async function seedCaches(cachesImpl, buildId, { old = true, fresh = true } = {}) {
@@ -441,6 +448,24 @@ describe('service worker update handoff', () => {
     expect(cached.headers.get('x-unlisted-header')).toBeNull();
   });
 
+  it('rejects a corrupt current-build cache hit when the network is unavailable', async () => {
+    const manifest = buildManifest(NEW_BUILD);
+    const state = { buildId: NEW_BUILD, fullReady: false };
+    const { listeners } = await setupEnvironment({ manifest, state, cachesImpl: store });
+    const cache = await store.open(`cipherex-shell-${NEW_BUILD}`);
+    const url = 'https://app.test/assets/app.js';
+    await cache.put(
+      url,
+      new Response('console.log(2)', {
+        headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
+      })
+    );
+    await loadSW();
+    const response = await dispatchFetch(listeners, new Request(url));
+    expect(response.status).toBe(504);
+    expect(await cache.match(url)).toBeUndefined();
+  });
+
   it('keeps per-client active-operation state so another tab cannot clear it', async () => {
     const manifest = buildManifest(NEW_BUILD);
     const state = {
@@ -500,6 +525,70 @@ describe('service worker update handoff', () => {
     });
     expect(skipWaiting).toHaveBeenCalledTimes(1);
     expect((await readSavedState(store)).pendingApply).toBe(true);
+  });
+
+  it('retains the active client gate after the worker global state is restarted', async () => {
+    const manifest = buildManifest(NEW_BUILD);
+    const state = { buildId: NEW_BUILD, fullReady: false };
+    const env = await setupEnvironment({ manifest, state, cachesImpl: store });
+    await loadSW();
+    dispatchMessage(env.listeners, { type: 'SET_ACTIVE', active: true }, { id: 'tab-a' });
+    await vi.waitFor(async () => {
+      const cache = await store.open('cipherex-active');
+      expect(await cache.match('https://app.test/cipherex-active/tab-a')).toBeDefined();
+    });
+
+    const restarted = await setupEnvironment({ manifest, state, cachesImpl: store });
+    await loadSW();
+    const messages = [];
+    dispatchMessage(
+      restarted.listeners,
+      { type: 'CLEAR_CACHE', requestId: 'restart' },
+      {
+        id: 'tab-b',
+        postMessage: (message) => messages.push(message),
+      }
+    );
+    await vi.waitFor(() => {
+      expect(messages).toContainEqual({ type: 'CACHE_CLEAR_BLOCKED', requestId: 'restart' });
+    });
+  });
+
+  it('prunes markers for closed clients while preserving a live client marker', async () => {
+    const manifest = buildManifest(NEW_BUILD);
+    const state = { buildId: NEW_BUILD, fullReady: false };
+    const { listeners } = await setupEnvironment({
+      manifest,
+      state,
+      cachesImpl: store,
+      clientIds: ['tab-b'],
+    });
+    const cache = await store.open('cipherex-active');
+    await cache.put('https://app.test/cipherex-active/tab-a', new Response('active'));
+    await cache.put('https://app.test/cipherex-active/tab-b', new Response('active'));
+    await loadSW();
+    const messages = [];
+    dispatchMessage(
+      listeners,
+      { type: 'APPLY_UPDATE', requestId: 'prune' },
+      { id: 'tab-b', postMessage: (message) => messages.push(message) }
+    );
+    await vi.waitFor(() =>
+      expect(messages).toContainEqual({ type: 'UPDATE_BLOCKED', requestId: 'prune' })
+    );
+    expect(await cache.match('https://app.test/cipherex-active/tab-a')).toBeUndefined();
+    expect(await (await cache.match('https://app.test/cipherex-active/tab-b')).text()).toBe(
+      'active'
+    );
+    dispatchMessage(listeners, { type: 'SET_ACTIVE', active: false }, { id: 'tab-b' });
+    dispatchMessage(
+      listeners,
+      { type: 'APPLY_UPDATE', requestId: 'idle' },
+      { id: 'tab-b', postMessage: (message) => messages.push(message) }
+    );
+    await vi.waitFor(() =>
+      expect(messages).toContainEqual({ type: 'UPDATE_ACCEPTED', requestId: 'idle' })
+    );
   });
 });
 

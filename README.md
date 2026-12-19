@@ -1,17 +1,17 @@
 # CIPHEREX
 
-![Version](https://img.shields.io/badge/version-v1.0.0-FFC93C?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.0.1-FFC93C?style=flat-square)
 ![Status](https://img.shields.io/badge/status-stable%20%E2%80%94%20maintenance%20mode-2B2D21?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![Build](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-310%2F310%20passing-brightgreen?style=flat-square)
-![Release](https://img.shields.io/badge/release-v1.0.0-FFC93C?style=flat-square)
+![Tests](https://img.shields.io/badge/local%20tests-280%2F280%20passing-brightgreen?style=flat-square)
+![Release](https://img.shields.io/badge/release-v1.0.1-FFC93C?style=flat-square)
 
 Privacy-first browser-based file security and protection toolkit. All processing runs locally in your browser with zero file uploads, no backend, no database, no accounts, and no telemetry.
 
 - **Live Application**: https://cipherex.pages.dev/
 - **Repository**: https://github.com/cgupta21/cipherex
-- **Release**: https://github.com/cgupta21/cipherex/releases/tag/v1.0.0 (`v1.0.0` · commit `d8267a846766559f663aa49ab31ae91bea4e210e`)
+- **Release**: https://github.com/cgupta21/cipherex/releases/tag/v1.0.1
 - **Status**: Stable — Maintenance Mode (`13/13` development phases completed · `12/12` tools active)
 - **Design System**: 07 — Architectural Blueprint
 - **Logo**: 08 — Triangular Cipher
@@ -111,7 +111,20 @@ npx playwright test --project=chromium --project=firefox --project=webkit
 npx playwright test --config=playwright.prod.config.js
 ```
 
-## Final Verification Results (`v1.0.0`)
+## Maintenance Patch Verification (`v1.0.1`)
+
+| Verification                       | Result  |
+| ---------------------------------- | ------- |
+| Unit and integration               | 148/148 |
+| Chromium local                     | 44/44   |
+| Firefox local                      | 44/44   |
+| WebKit local                       | 44/44   |
+| Total local                        | 280/280 |
+| npm audit vulnerabilities reported | 0       |
+
+See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for deployment verification and lifecycle checks.
+
+## Initial Stable Release Verification (`v1.0.0`)
 
 | Verification                                                    | Result  |
 | --------------------------------------------------------------- | ------- |
@@ -127,7 +140,7 @@ npx playwright test --config=playwright.prod.config.js
 | Deployed asset integrity                                        | 216/216 |
 | npm audit vulnerabilities reported                              | 0       |
 
-## Performance & Footprint
+## Performance & Footprint (`v1.0.0` baseline)
 
 - **Main JS**: `165.33 kB` raw / `53.46 kB` gzip (`dist/assets/index-BmZLZvpK.js`)
 - **Main CSS**: `20.37 kB` raw / `4.99 kB` gzip (`dist/assets/index-C2PGWTqQ.css`)
@@ -149,6 +162,8 @@ Phase 11 completed an **AI-assisted internal security audit** (documented in [do
 
 This audit was **AI-assisted and internal**, not an independent third-party security certification or penetration test. CIPHEREX is not claimed to be vulnerability-free.
 
+The v1.0.1 maintenance patch addresses six findings from a subsequent independent AI-assisted verification. Details and verification results are in the [independent verification report](docs/INDEPENDENT-VERIFICATION-REPORT.md) and [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md).
+
 Key limitations:
 
 - **No password recovery**: Forgotten passwords for `.cipherex` files, archives, encrypted private keys, or protected PDFs cannot be recovered.
@@ -169,6 +184,7 @@ CIPHEREX is in **Stable — Maintenance Mode** with all `13/13` development phas
 ## Documentation
 
 - [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Final Release Report](docs/FINAL-RELEASE-REPORT.md)
+- [v1.0.1 Maintenance Report](docs/V1.0.1-MAINTENANCE-REPORT.md) · [Independent Verification Report](docs/INDEPENDENT-VERIFICATION-REPORT.md)
 - [Security Audit Report](docs/SECURITY-AUDIT-REPORT.md) · [Security Findings](docs/SECURITY-FINDINGS.md) · [Security Threat Model](docs/SECURITY-THREAT-MODEL.md)
 - [Architecture](docs/ARCHITECTURE.md) · [Offline Architecture](docs/OFFLINE-ARCHITECTURE.md) · [Performance Baseline](docs/PERFORMANCE-BASELINE.md) · [Third-Party Licenses](docs/THIRD-PARTY-LICENSES.md)
 - Design Specs: [Cryptographic](docs/CRYPTOGRAPHIC-DESIGN.md) · [`.cipherex` v1 Format](docs/CIPHEREX-FILE-FORMAT-V1.md) · [PDF Security](docs/PDF-SECURITY-DESIGN.md) · [Metadata Removal](docs/METADATA-REMOVAL-DESIGN.md) · [Hash & Integrity](docs/HASH-INTEGRITY-DESIGN.md) · [Password Generator](docs/PASSWORD-GENERATOR-DESIGN.md) · [Secure Archives](docs/SECURE-ARCHIVE-DESIGN.md) · [Batch Processing](docs/BATCH-PROCESSING-DESIGN.md) · [Permanent Redaction](docs/PERMANENT-REDACTION-DESIGN.md) · [Digital Signatures](docs/DIGITAL-SIGNATURE-DESIGN.md)

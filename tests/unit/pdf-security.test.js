@@ -202,4 +202,26 @@ describe('Phase 03 QPDF WASM PDF Security Engine', () => {
     expect(second).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(first).not.toBe(second);
   });
+
+  it('protects and unlocks PDFs with exact 127-byte ASCII and UTF-8 passwords', async () => {
+    const pdf = buildMinimalPdf();
+    for (const password of ['a'.repeat(127), `${'é'.repeat(63)}a`]) {
+      const protectedPdf = await protectPdf(pdf, { userPassword: password });
+      await expect(inspectPdf(protectedPdf.outputBytes, 'wrong')).rejects.toThrow(/password/i);
+      const unlocked = await unlockPdf(protectedPdf.outputBytes, { password });
+      expect(unlocked.pageCount).toBe(1);
+    }
+    const ownerPassword = `${'é'.repeat(63)}b`;
+    const ownerProtected = await protectPdf(pdf, {
+      userPassword: 'opening-password',
+      ownerPassword,
+    });
+    expect((await inspectPdf(ownerProtected.outputBytes, ownerPassword)).ownerPasswordMatched).toBe(
+      true
+    );
+    expect(
+      (await unlockPdf(ownerProtected.outputBytes, { password: ownerPassword })).pageCount
+    ).toBe(1);
+    expect(() => validatePdfPassword('prefix\u0000suffix')).toThrow(/null character/i);
+  });
 });

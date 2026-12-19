@@ -14,6 +14,10 @@ describes how security issues are handled and what is in scope for reports.
 Only the latest published `main` branch and the production deployment at
 https://cipherex.pages.dev/ are supported.
 
+The v1.0.1 maintenance patch addresses six independently reproduced findings
+from AI-assisted verification. See [independent verification](docs/INDEPENDENT-VERIFICATION-REPORT.md)
+and [v1.0.1 maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for scope and results.
+
 ## Reporting a Vulnerability
 
 Please use GitHub's private vulnerability reporting for this repository:

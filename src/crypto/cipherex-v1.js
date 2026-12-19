@@ -310,6 +310,10 @@ export function decodeInnerPayload(payloadBytes) {
     throw createCryptoError('MALFORMED_METADATA', 'Decrypted metadata is missing required fields.');
   }
 
+  const fileLength = payloadBytes.byteLength - 4 - metaLength;
+  if (fileLength > MAX_PLAINTEXT_BYTES) {
+    throw createCryptoError('FILE_TOO_LARGE', 'Decrypted file exceeds the 50 MiB limit.');
+  }
   const fileBytes = payloadBytes.slice(4 + metaLength);
   if (typeof parsed.size === 'number' && parsed.size !== fileBytes.byteLength) {
     throw createCryptoError('MALFORMED_METADATA', 'Decrypted file size does not match metadata.');

@@ -15,19 +15,54 @@ import {
   readState,
   sha256Hex,
   verifyEntries,
+  verifyResponse,
   writeState,
 } from './offline-core.js';
 
 const SHELL_PREFIX = 'cipherex-shell-';
 const FULL_PREFIX = 'cipherex-full-';
+const ACTIVE_CACHE = 'cipherex-active';
+
+// The production build embeds its own manifest so a restarted worker can
+// resolve cached assets offline and cannot accidentally adopt a newer build.
+const BUILD_MANIFEST = null;
 
 let manifestCache = null;
 let activePreparation = null;
 const activeClients = new Set();
 const cachedUrls = new Set();
+let activeStateUpdates = Promise.resolve();
 
-function hasActiveOperation() {
-  return activeClients.size > 0;
+function activeClientKey(id) {
+  return new URL(`./${ACTIVE_CACHE}/${encodeURIComponent(id)}`, self.location.href).href;
+}
+
+async function saveActiveState(id, active) {
+  const cache = await caches.open(ACTIVE_CACHE);
+  if (active) await cache.put(activeClientKey(id), new Response('active'));
+  else await cache.delete(activeClientKey(id));
+}
+
+async function hasActiveOperation() {
+  await activeStateUpdates;
+  const cache = await caches.open(ACTIVE_CACHE);
+  // Read marker keys before taking the client snapshot so a newly opened tab
+  // cannot have a just-written marker removed using an older snapshot.
+  const markers = await cache.keys();
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const liveIds = new Set(clients.map((client) => client.id));
+  const liveKeys = new Set(clients.map((client) => activeClientKey(client.id)));
+  for (const id of activeClients) {
+    if (!liveIds.has(id)) activeClients.delete(id);
+  }
+  await Promise.all(
+    markers.filter((marker) => !liveKeys.has(marker.url)).map((marker) => cache.delete(marker))
+  );
+  for (const client of clients) {
+    if (activeClients.has(client.id) || (await cache.match(activeClientKey(client.id))))
+      return true;
+  }
+  return false;
 }
 
 function isVersionedCacheName(name) {
@@ -103,6 +138,10 @@ function manifestUrl() {
 
 async function getManifest() {
   if (manifestCache) return manifestCache;
+  if (BUILD_MANIFEST) {
+    manifestCache = normalizeManifest(BUILD_MANIFEST);
+    return manifestCache;
+  }
   const response = await fetch(manifestUrl(), { cache: 'no-store' });
   if (!response.ok)
     throw new OfflineError('MANIFEST_UNAVAILABLE', 'Offline manifest is unavailable.');
@@ -118,6 +157,8 @@ function cacheNames(manifest) {
 }
 
 async function matchAsset(manifest, absoluteUrl) {
+  const entry = findManifestEntry(manifest, absoluteUrl, self.location.href);
+  if (!entry) return null;
   const state = await readState();
   const names = [];
   if (state?.buildId === manifest.buildId && state?.fullReady && state?.fullCache) {
@@ -128,7 +169,14 @@ async function matchAsset(manifest, absoluteUrl) {
     try {
       const cache = await caches.open(name);
       const response = await cache.match(absoluteUrl);
-      if (response) return response;
+      if (response) {
+        try {
+          await verifyResponse(response.clone(), entry);
+          return response;
+        } catch {
+          await cache.delete(absoluteUrl);
+        }
+      }
     } catch {
       // Ignore unreadable caches and try the next candidate.
     }
@@ -289,7 +337,7 @@ async function handleStatus(source, data) {
       incomplete,
       storage,
       offline,
-      activeOperation: hasActiveOperation(),
+      activeOperation: await hasActiveOperation(),
     });
   } catch (error) {
     const code = error instanceof OfflineError ? error.code : 'STATUS_FAILED';
@@ -303,7 +351,7 @@ async function handleStatus(source, data) {
 }
 
 async function handleClear(source, data) {
-  if (hasActiveOperation()) {
+  if (await hasActiveOperation()) {
     source?.postMessage({ type: 'CACHE_CLEAR_BLOCKED', requestId: data.requestId });
     return;
   }
@@ -430,7 +478,7 @@ self.addEventListener('activate', (event) => {
 });
 
 async function applyUpdate(source, data) {
-  if (hasActiveOperation()) {
+  if (await hasActiveOperation()) {
     source?.postMessage({ type: 'UPDATE_BLOCKED', requestId: data.requestId });
     return;
   }
@@ -444,30 +492,39 @@ self.addEventListener('message', (event) => {
   const data = event.data ?? {};
   const source = event.source;
   if (data.type === 'SET_ACTIVE') {
-    const clientKey = source?.id ?? 'anonymous-client';
+    const clientKey = source?.id;
+    if (!clientKey) return;
     if (data.active) activeClients.add(clientKey);
     else activeClients.delete(clientKey);
+    activeStateUpdates = activeStateUpdates
+      .then(() => saveActiveState(clientKey, Boolean(data.active)))
+      .catch(() => {});
+    event.waitUntil(activeStateUpdates);
     return;
   }
   if (data.type === 'GET_STATUS') {
-    handleStatus(source, data).catch(() =>
-      source?.postMessage({
-        type: 'OFFLINE_ERROR',
-        requestId: data.requestId,
-        code: 'STATUS_FAILED',
-        message: safeMessage('STATUS_FAILED'),
-      })
+    event.waitUntil(
+      handleStatus(source, data).catch(() =>
+        source?.postMessage({
+          type: 'OFFLINE_ERROR',
+          requestId: data.requestId,
+          code: 'STATUS_FAILED',
+          message: safeMessage('STATUS_FAILED'),
+        })
+      )
     );
     return;
   }
   if (data.type === 'PREPARE_FULL_OFFLINE') {
-    startPreparation(source, data).catch(() =>
-      source?.postMessage({
-        type: 'OFFLINE_ERROR',
-        requestId: data.requestId,
-        code: 'OFFLINE_PREPARATION_FAILED',
-        message: safeMessage('OFFLINE_PREPARATION_FAILED'),
-      })
+    event.waitUntil(
+      startPreparation(source, data).catch(() =>
+        source?.postMessage({
+          type: 'OFFLINE_ERROR',
+          requestId: data.requestId,
+          code: 'OFFLINE_PREPARATION_FAILED',
+          message: safeMessage('OFFLINE_PREPARATION_FAILED'),
+        })
+      )
     );
     return;
   }
@@ -476,22 +533,26 @@ self.addEventListener('message', (event) => {
     return;
   }
   if (data.type === 'APPLY_UPDATE') {
-    applyUpdate(source, data).catch(() =>
-      source?.postMessage({
-        type: 'UPDATE_BLOCKED',
-        requestId: data.requestId,
-      })
+    event.waitUntil(
+      applyUpdate(source, data).catch(() =>
+        source?.postMessage({
+          type: 'UPDATE_BLOCKED',
+          requestId: data.requestId,
+        })
+      )
     );
     return;
   }
   if (data.type === 'CLEAR_CACHE') {
-    handleClear(source, data).catch(() =>
-      source?.postMessage({
-        type: 'OFFLINE_ERROR',
-        requestId: data.requestId,
-        code: 'CACHE_CLEAR_FAILED',
-        message: 'The offline cache could not be cleared.',
-      })
+    event.waitUntil(
+      handleClear(source, data).catch(() =>
+        source?.postMessage({
+          type: 'OFFLINE_ERROR',
+          requestId: data.requestId,
+          code: 'CACHE_CLEAR_FAILED',
+          message: 'The offline cache could not be cleared.',
+        })
+      )
     );
   }
 });
@@ -513,7 +574,7 @@ self.addEventListener('fetch', (event) => {
     // controlled, and cannot fetch module-worker requests from the SW. Only
     // intercept worker scripts that are already cached (offline-ready); otherwise
     // let the browser fetch them natively.
-    if (!cachedUrls.has(url.href)) return;
+    if (!cachedUrls.has(url.href) && navigator.onLine !== false) return;
     event.respondWith(handleFetch(request, url));
     return;
   }
@@ -526,6 +587,9 @@ async function handleFetch(request, url) {
     manifest = await getManifest();
   } catch {
     return fetch(request);
+  }
+  if (request.mode === 'navigate' && cachedUrls.size === 0) {
+    await refreshCachedUrls();
   }
 
   const entry = findManifestEntry(manifest, url.href, self.location.href);

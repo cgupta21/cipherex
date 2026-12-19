@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { UnzipInflate, zipSync } from 'fflate';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_ARCHIVE_ENTRIES,
   MAX_ARCHIVE_RAW_BYTES,
@@ -189,6 +189,25 @@ describe('Phase 07 Secure Archive Engine', () => {
         { name: 'part2.bin', bytes: new Uint8Array([1]) },
       ])
     ).toThrow(/40 MiB/i);
+  });
+
+  it('limits synchronous inflate input before rejecting a forged uncompressed size', () => {
+    const bombZip = buildRawZip([
+      { name: 'bomb.bin', bytes: Buffer.alloc(41 * 1024 * 1024), overrideDeclaredSize: 1 },
+    ]);
+    const inflate = vi.spyOn(UnzipInflate.prototype, 'push');
+    try {
+      expect(() => extractValidatedZip(bombZip)).toThrow(
+        /exceeded its declared uncompressed size/i
+      );
+      expect(inflate).toHaveBeenCalled();
+      expect(inflate.mock.calls.every(([chunk]) => chunk.byteLength <= 4096)).toBe(true);
+      expect(
+        inflate.mock.calls.reduce((bytes, [chunk]) => bytes + chunk.byteLength, 0)
+      ).toBeLessThan(bombZip.byteLength);
+    } finally {
+      inflate.mockRestore();
+    }
   });
 
   it('cancels active archive worker operations and recovers cleanly', async () => {

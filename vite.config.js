@@ -113,6 +113,15 @@ function offlineManifestPlugin() {
         resolve(process.cwd(), 'dist/offline-manifest.json'),
         `${JSON.stringify(manifest, null, 2)}\n`
       );
+      const workerPath = resolve(process.cwd(), 'dist/sw.js');
+      const workerSource = readFileSync(workerPath, 'utf8');
+      const marker = 'const BUILD_MANIFEST = null;';
+      if (!workerSource.includes(marker))
+        throw new Error('Offline worker manifest marker missing.');
+      writeFileSync(
+        workerPath,
+        workerSource.replace(marker, `const BUILD_MANIFEST = ${JSON.stringify(manifest)};`)
+      );
     },
   };
 }

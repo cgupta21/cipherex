@@ -112,6 +112,9 @@ export function validatePdfPassword(password, label = 'Password') {
   if (typeof password !== 'string' || password.length === 0) {
     throw createAppError('INVALID_PASSWORD', `${label} is required.`);
   }
+  if (password.includes('\u0000')) {
+    throw createAppError('INVALID_PASSWORD', `${label} cannot contain a null character.`);
+  }
   const byteLen = textEncoder.encode(password).byteLength;
   if (byteLen > MAX_PDF_PASSWORD_BYTES) {
     throw createAppError(
@@ -410,10 +413,13 @@ export async function protectPdf(pdfBytes, options, onStage) {
   }
 
   await expectPasswordRejected(encRes.outputBytes, '');
-  await expectPasswordRejected(
-    encRes.outputBytes,
-    `${options.userPassword}-wrong-check`.slice(0, MAX_PDF_PASSWORD_BYTES)
-  );
+  // An appended suffix can be truncated to the actual password by QPDF at
+  // the 127-byte limit. Use an independent, short verification password.
+  let wrongPassword = generateSecureOwnerPassword();
+  while (wrongPassword === options.userPassword || wrongPassword === ownerPassword) {
+    wrongPassword = generateSecureOwnerPassword();
+  }
+  await expectPasswordRejected(encRes.outputBytes, wrongPassword);
 
   return {
     outputBytes: encRes.outputBytes,
@@ -425,7 +431,8 @@ async function expectPasswordRejected(encryptedBytes, candidatePassword) {
   let rejected = false;
   try {
     await inspectPdf(encryptedBytes, candidatePassword);
-  } catch {
+  } catch (error) {
+    if (error?.code !== 'INVALID_PDF_PASSWORD') throw error;
     rejected = true;
   }
   if (!rejected) {

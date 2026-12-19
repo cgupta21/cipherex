@@ -138,6 +138,7 @@ test.describe('CIPHEREX Phase 10 Offline Support', () => {
 
   test('executes all 12 tools fully offline including lazy-loaded engines and recovers after cache clear', async ({
     page,
+    browserName,
   }) => {
     test.setTimeout(180000);
     await page.goto('/');
@@ -151,6 +152,12 @@ test.describe('CIPHEREX Phase 10 Offline Support', () => {
 
     // Go offline and reload from service worker cache
     await page.context().setOffline(true);
+    if (browserName === 'chromium') {
+      const session = await page.context().newCDPSession(page);
+      await session.send('ServiceWorker.enable');
+      await session.send('ServiceWorker.stopAllWorkers');
+      await session.detach();
+    }
     await page.reload({ waitUntil: 'load' });
     await expect(page.locator('#tool-grid .tool-card')).toHaveCount(12);
 

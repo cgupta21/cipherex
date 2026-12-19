@@ -2,6 +2,18 @@
 
 All notable changes to CIPHEREX are documented in this file.
 
+## [1.0.1] - 2026-12-19
+
+### Maintenance and Security Patch
+
+- Embed the offline manifest in the service worker so prepared assets remain accessible after worker termination and restart (FV-01).
+- Persist per-client operation markers, reconcile closed clients and protect updates and cache clearing during active operations (FV-02).
+- Bound compressed ZIP chunks before synchronous decompression and reject invalid expanded sizes promptly (FV-03).
+- Revalidate current-build cached asset size, MIME and SHA-256 before use (FV-04).
+- Enforce the 50 MiB plaintext limit after authenticated decryption (FV-05).
+- Support valid PDF passwords at the exact 127-byte UTF-8 boundary, reject embedded null characters and avoid wrong-password verification collisions (FV-06).
+- See the [maintenance report](docs/V1.0.1-MAINTENANCE-REPORT.md) for release verification and the [independent verification report](docs/INDEPENDENT-VERIFICATION-REPORT.md) for the findings.
+
 ## [1.0.0] - 2026-12-19
 
 ### Final Production Release

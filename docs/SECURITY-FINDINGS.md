@@ -1,5 +1,11 @@
 # CIPHEREX Phase 11 Security Findings
 
+> Maintenance update: independent AI-assisted verification of v1.0.0 identified
+> six further findings (three Medium, three Low). All six corrections are
+> included in v1.0.1. See [Independent Verification Report](INDEPENDENT-VERIFICATION-REPORT.md)
+> and [v1.0.1 Maintenance Report](V1.0.1-MAINTENANCE-REPORT.md). The Phase 11
+> findings below remain a historical record.
+
 Version: `0.11.0`  
 Audit type: AI-assisted internal source and configuration audit (not an
 independent third-party assessment)  

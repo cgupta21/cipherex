@@ -79,13 +79,8 @@ export function initOfflineUI({ announce } = {}) {
 
   function postActiveState() {
     const message = { type: 'SET_ACTIVE', active: state.activeOperation };
-    const targets = new Set([
-      state.registration?.active,
-      state.registration?.waiting,
-      navigator.serviceWorker?.controller,
-    ]);
-    for (const target of targets) {
-      if (!target) continue;
+    const target = state.registration?.active ?? navigator.serviceWorker?.controller;
+    if (target) {
       try {
         target.postMessage(message);
       } catch {
